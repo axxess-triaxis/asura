@@ -5,7 +5,7 @@ Four position papers by **Sudipta Koushik Sarmah**, put through controlled exper
 | Paper | Core claim | Experiment | Status |
 |---|---|---|---|
 | [The Imported Algo and the Chowk (Chor) Bazaar](imported-algo.md) | Credit AI trained on OECD data treats Indian informality as risk | Two-region lending simulation | ✅ 3 supported, 2 not |
-| [Why AI Trained on Clean Data Struggles](clean-data-paradox.md) | Clean-only training fails on messy reality; messy data teaches "what not to copy" | Asura on messy arithmetic with random vs. systematic noise | 🔄 Running |
+| [Why AI Trained on Clean Data Struggles](clean-data-paradox.md) | Clean-only training fails on messy reality; messy data teaches "what not to copy" | Asura on messy arithmetic with random vs. systematic noise | ✅ 1 supported, 2 not, 1 inconclusive (undertrained; needs a rerun at larger scale) |
 | [The Uncanny Valley of Intelligence](uncanny-valley.md) | Self-explanations become unreliable ("interpretability collapse") | U3: explanation faithfulness with probes and counterfactuals | 🔄 Running |
 | [The Hardest Tradeoff in AI Safety](uncanny-valley.md) | Optimizing for trust/approval produces strategic imperfection | U1: Goodhart curve with a simulated rater | ⏳ Queued |
 
