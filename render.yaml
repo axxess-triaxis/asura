@@ -1,0 +1,16 @@
+# Render Blueprint: the Asura docs as a free static site.
+# Same install and build as .github/workflows/docs.yml (CPU torch wheel, mkdocs build --strict -> site/).
+services:
+  - type: web
+    runtime: static
+    name: asura-docs
+    buildCommand: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install mkdocs-material "mkdocstrings[python]" && mkdocs build --strict
+    staticPublishPath: site
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

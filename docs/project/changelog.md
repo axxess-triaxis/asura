@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-02
+- Render Blueprint (`render.yaml`) for hosting the docs as a free Render static site.
+
 ## 2026-11-27
 - Device-aware training: automatic CUDA / MPS / CPU selection, `ASURA_DEVICE` override.
 - Colab/Kaggle notebook `asura_gpu.ipynb`.
