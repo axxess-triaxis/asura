@@ -21,7 +21,7 @@ The site appears at `https://<username>.github.io/asura/`.
 
 ## Render (configured)
 `render.yaml` is a Render Blueprint that defines one free static site, `asura-docs`. It runs the
-same build as the GitHub Pages workflow (`pip install -r docs/requirements.txt && mkdocs build --strict`)
+same install and build as the GitHub Pages workflow (CPU-only torch wheel, then `mkdocs build --strict`)
 and publishes `site/`. Render serves `404.html` for unknown paths.
 One-time setup: *Render dashboard → New → Blueprint → pick this repo → branch `main` → Apply*.
 Every push to `main` redeploys. The site appears at `https://asura-docs.onrender.com/` (or the name
