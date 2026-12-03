@@ -17,7 +17,7 @@
 - `scripts/langsmith-env.ps1` (new): reads the key from the clipboard, checks the `lsv2_` prefix, clears the clipboard, and runs one command with the key in that process only.
 - `scripts/langsmith_automations.py` (new): a dry run by default. `--apply` creates the annotation queue and the online code evaluator, then reads them back.
 - `scripts/langsmith_readback.py` (new): reads the live trace and the experiments back and checks them.
-- `tests/test_langsmith.py` (new, 19 tests), the `INTEGRATIONS.md` LangSmith section, and `docs/project/changelog.md`.
+- `tests/test_langsmith.py` (new, 20 tests), the `INTEGRATIONS.md` LangSmith section, and `docs/project/changelog.md`.
 
 ## What did not change
 - CI does not install `langsmith`, so the tests use a fake SDK.
@@ -38,12 +38,17 @@ python -m unittest discover -s tests -v
 Ran 41 tests in 14.605s
 OK
 ```
+After the SonarCloud fix below: `Ran 42 tests in 4.733s` / `OK`.
 Baseline on `main` (`5e745c3`), for comparison: `Ran 22 tests ... OK`.
 
 Error found and closed during the work:
 - **What failed:** with the new tests in the same process, `test_wandb.TrainWiringTests` failed with `AssertionError: Artifact of type=precompile already registered in mega-cache artifact factory`.
 - **Cause:** the new train test ran AdamW inside `patch.dict(sys.modules)`, which imports `torch._dynamo` lazily. On exit, `patch.dict` removed `torch._dynamo` from `sys.modules`, while torch's artifact registry kept its entry. The next import then failed.
 - **Fix:** import `torch._dynamo` at the top of the test module, outside any patch. The full suite is green afterwards.
+
+SonarCloud on the first push of PR #12 failed its quality gate with one issue: `pythonsecurity:S8707` (MAJOR), path traversal from the `--checkpoint` CLI argument into `_sha256()` (`langsmith_eval.py:62`).
+- **Regression test first:** `test_checkpoint_must_be_a_pt_file_under_runs` failed with 5 errors before the fix.
+- **Fix:** `safe_checkpoint_path` accepts only a `.pt` file that resolves inside the repo's `runs/`. Experiment metadata records the repo-relative path, so no local user folder name is uploaded.
 
 `python -m pyflakes` on the changed files: clean. The repo has no linter config. Pyflakes does flag 5 unused imports in files this PR does not touch (`asura/__init__.py` re-exports, and the dependency probes in `tracking.py` and `wandb_tracking.py`); they are left as they are.
 
@@ -69,6 +74,6 @@ Until step 2 is done and its readback passes, the live trace, the experiment and
 - **What changed:** see above.
 - **Architecture boundary:** `langsmith` is imported only after the gate passes, so CI and torch-only installs never need it.
 - **Product boundary:** synthetic data and declared-public text only; the `local` environment only.
-- **Verification:** 41 of 41 unit tests pass. The live checks are pending.
+- **Verification:** 42 of 42 unit tests pass. The live checks are pending.
 - **Outcome:** Pending, review by 2026-12-18.
 - **Follow-up:** the founder steps above.

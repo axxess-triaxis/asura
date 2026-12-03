@@ -19,6 +19,19 @@ from pathlib import Path
 from .langsmith import _git_sha, client_session, langsmith_settings
 
 MAX_EXAMPLES = 500
+RUNS_ROOT = Path(__file__).resolve().parents[2] / "runs"
+
+
+def safe_checkpoint_path(checkpoint: str) -> Path:
+    """Only a .pt file inside the repository's runs/ folder, as asura.train writes them."""
+    root = RUNS_ROOT.resolve()
+    candidate = Path(checkpoint)
+    if not candidate.is_absolute():
+        candidate = root.parent / candidate
+    resolved = candidate.resolve()
+    if resolved.suffix != ".pt" or not resolved.is_relative_to(root):
+        raise ValueError(f"checkpoint must be a .pt file inside {root.name}/ (as asura.train saves it)")
+    return resolved
 
 
 def dataset_name_for(data_cfg: dict) -> str:
@@ -91,7 +104,8 @@ def run_experiment(checkpoint: str, *, limit: int = 50, env=None, prefix: str | 
     from ..eval import greedy_answer
     from ..model import Asura, AsuraConfig
 
-    path = Path(checkpoint)
+    path = safe_checkpoint_path(checkpoint)
+    rel = path.relative_to(RUNS_ROOT.resolve().parent).as_posix()  # no local user folders in metadata
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(ckpt, dict) or not {"model", "model_cfg", "cfg"} <= ckpt.keys():
         raise ValueError("checkpoint must contain model, model_cfg and cfg (as asura.train saves it)")
@@ -107,7 +121,7 @@ def run_experiment(checkpoint: str, *, limit: int = 50, env=None, prefix: str | 
         return {"prediction": greedy_answer(model, inputs["prompt"], inputs["max_new_tokens"])}
 
     metadata = {
-        "experiment": cfg.get("name"), "seed": seed, "checkpoint": path.as_posix(),
+        "experiment": cfg.get("name"), "seed": seed, "checkpoint": rel,
         "checkpoint_sha256": _sha256(path), "git_sha": _git_sha(), "data_policy": "synthetic",
         "examples": len(examples),
     }
@@ -121,7 +135,7 @@ def run_experiment(checkpoint: str, *, limit: int = 50, env=None, prefix: str | 
             evaluators=[exact_match],
             summary_evaluators=[summary_metrics],
             experiment_prefix=prefix or f"{cfg.get('name', 'asura').replace('/', '-')}-seed{seed}",
-            description=f"Asura checkpoint {path.as_posix()}",
+            description=f"Asura checkpoint {rel}",
             metadata=metadata,
             max_concurrency=0,
             client=client,

@@ -321,6 +321,13 @@ class EvalTests(unittest.TestCase):
         summary = langsmith_eval.summary_metrics(inputs, outputs, refs)
         self.assertEqual({r["key"]: r["score"] for r in summary["results"]}, task_metrics(rows))
 
+    def test_checkpoint_must_be_a_pt_file_under_runs(self):
+        for path in ("../outside.pt", "C:/Windows/win.ini", "runs/../asura/eval.py", "runs/x/seed0/config.json"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "runs"):
+                langsmith_eval.safe_checkpoint_path(path)
+        resolved = langsmith_eval.safe_checkpoint_path("runs/smoke/seed0/ckpt.pt")
+        self.assertEqual(resolved.parts[-4:], ("runs", "smoke", "seed0", "ckpt.pt"))
+
     def test_experiment_refuses_without_opt_in(self):
         with patch.dict(sys.modules, {"langsmith": None}), self.assertRaisesRegex(RuntimeError, "ASURA_LANGSMITH_TRACE"):
             langsmith_eval.run_experiment("missing.pt", limit=1, env={})
