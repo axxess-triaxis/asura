@@ -48,6 +48,10 @@ def train(cfg: dict, seed: int = 0, out_root="runs", verbose=True):
         require_mlflow,
         validate_local_tracking_uri,
     )
+    from .integrations.wandb_tracking import WandbRun, require_wandb, wandb_settings
+    wb_settings = wandb_settings(cfg)
+    if wb_settings:
+        require_wandb()
     tracking_enabled = mlflow_enabled(cfg)
     if tracking_enabled:
         validate_local_tracking_uri(cfg["tracking"].get("uri", "file:./mlruns"))
@@ -75,6 +79,7 @@ def train(cfg: dict, seed: int = 0, out_root="runs", verbose=True):
     if verbose:
         print(f"[asura] {cfg['name']} seed={seed} params={model.num_params()/1e6:.2f}M device={describe(dev)} -> {out}")
 
+    wb = WandbRun(cfg, wb_settings, seed) if wb_settings else None
     log = open(out / "log.jsonl", "w")
     t0 = time.time()
     for step in range(tc["steps"]):
@@ -105,6 +110,8 @@ def train(cfg: dict, seed: int = 0, out_root="runs", verbose=True):
     final.update({"params": model.num_params(), "train_time_s": round(time.time() - t0, 1), "seed": seed})
     (out / "final.json").write_text(json.dumps(final, indent=2))
     torch.save({"model": model.state_dict(), "model_cfg": mcfg.to_dict(), "cfg": cfg}, out / "ckpt.pt")
+    if wb:
+        wb.finish(final)
     if tracking_enabled:
         log_mlflow_run(cfg, final, seed)
     return final
