@@ -159,6 +159,23 @@ MLflow is disabled unless `tracking.enabled` is explicitly set to `true` in the 
 
 Only local `file:` tracking URIs are accepted. Config parameters and final numeric metrics are logged; dataset paths, model checkpoints, prompts, and example text are not uploaded or logged as artifacts.
 
+### Weights & Biases tracking
+
+W&B (now part of CoreWeave) is off unless `wandb.enabled` is `true` in the training config. Log in once on each machine with `wandb login` (or set `WANDB_API_KEY` in Colab/Kaggle/Modal secrets); credentials in the config are rejected.
+
+```json
+{
+  "wandb": {
+    "enabled": true,
+    "project": "asura",
+    "mode": "online",
+    "tags": ["clean-data-paradox"]
+  }
+}
+```
+
+Or switch it on for one run: `python -m asura.train experiments/configs/smoke.json --set wandb.enabled=true`. Every record written to `log.jsonl` (loss, lr, grad norm, eval accuracies) is streamed as a step metric, runs are grouped by config name (one line per seed), and final metrics land in the run summary as `final/*`. `mode: "offline"` writes to `./wandb` for a later `wandb sync`. Only hyperparameters and scalar metrics are sent: no datasets, prompts, samples or checkpoints.
+
 ### LangSmith metrics-only tracing
 
 LangSmith is disabled by default. To explicitly log a synthetic/public evaluation summary, set `ASURA_LANGSMITH_TRACE=1`, configure `LANGSMITH_API_KEY` in an environment/secret store, then call:

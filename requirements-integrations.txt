@@ -4,3 +4,4 @@ lm_eval
 langsmith
 mlflow
 openai
+wandb>=0.18,<1
