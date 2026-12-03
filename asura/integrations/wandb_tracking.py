@@ -7,8 +7,6 @@ never go in the config: log in once with ``wandb login`` or set the
 Only hyperparameters and scalar metrics are sent, never datasets or checkpoints.
 """
 
-from .tracking import _flatten_params
-
 MODES = ("online", "offline", "disabled")
 _SECRET_KEYS = {"api_key", "key", "token", "password", "secret"}
 
@@ -50,6 +48,16 @@ def require_wandb() -> None:
         ) from exc
 
 
+def _clean_config(value):
+    """Nested config for W&B with numbers kept as numbers; paths and secrets dropped."""
+    if isinstance(value, dict):
+        return {k: _clean_config(v) for k, v in value.items()
+                if k.lower() not in _SECRET_KEYS | {"path"}}
+    if isinstance(value, (list, tuple)):
+        return [_clean_config(v) for v in value]
+    return value if isinstance(value, (str, int, float, bool)) or value is None else str(value)
+
+
 def _scalars(record: dict) -> dict:
     return {k: v for k, v in record.items()
             if isinstance(v, (int, float)) and not isinstance(v, bool) and k != "step"}
@@ -62,7 +70,7 @@ class WandbRun:
         require_wandb()
         import wandb
 
-        params = _flatten_params(
+        params = _clean_config(
             {key: config[key] for key in ("model", "train", "eval", "data") if key in config}
         )
         params["seed"] = seed
@@ -77,7 +85,8 @@ class WandbRun:
         if metrics:
             self._run.log(metrics, step=record.get("step"))
 
-    def finish(self, final: dict) -> None:
-        for key, value in _scalars(final).items():
+    def finish(self, final: dict | None, exit_code: int = 0) -> None:
+        """Close the run; a failed training run passes final=None, exit_code=1."""
+        for key, value in _scalars(final or {}).items():
             self._run.summary[f"final/{key}"] = value
-        self._run.finish()
+        self._run.finish(exit_code=exit_code)
