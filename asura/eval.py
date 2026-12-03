@@ -6,14 +6,19 @@
 
 Add your own eval here when a paper makes a claim about a specific behavior
 (e.g. length generalization: train on short inputs, eval on long ones).
+
+When LangSmith tracing is on (see asura/integrations/langsmith.py) these steps
+become child runs; otherwise ``traced`` is a plain call.
 """
 import math
 from collections import defaultdict
 import torch
 from .data import SyntheticData, TOK
+from .integrations.langsmith import max_traced_examples, traced
 
 
 @torch.no_grad()
+@traced("asura.eval_loss", inputs=lambda n_batches, batch_size, **_: {"n_batches": n_batches, "batch_size": batch_size})
 def eval_loss(model, data, n_batches, batch_size, gen):
     model.eval()
     losses = []
@@ -26,14 +31,27 @@ def eval_loss(model, data, n_batches, batch_size, gen):
 
 
 @torch.no_grad()
-def eval_tasks(model, data: SyntheticData, n, gen):
-    model.eval()
-    pool = data.test if n is None else data.test[:n]
+def greedy_answer(model, prompt: str, max_new_tokens: int) -> str:
+    """The one greedy decode both eval_tasks and LangSmith experiments use."""
+    idx = torch.tensor([TOK.encode(prompt)], dtype=torch.long)
+    out = model.generate(idx, max_new_tokens=max_new_tokens, temperature=0, stop_token=TOK.newline)
+    return TOK.decode(out[0, idx.shape[1]:].tolist()).split("\n")[0]
+
+
+def _answer(model, task, prompt, ans):
+    pred = greedy_answer(model, prompt, len(ans) + 4)
+    return {"prediction": pred, "expected": ans, "exact_match": int(pred == ans)}
+
+
+_traced_answer = traced(
+    "asura.generate", "llm", inputs=lambda task, prompt, **_: {"task": task, "prompt": prompt},
+)(_answer)
+
+
+def task_metrics(rows):
+    """rows of (task, prediction, answer) -> acc_<task>, plus1_<task> (~messy), acc_all."""
     hits, tot, plus1 = defaultdict(int), defaultdict(int), defaultdict(int)
-    for name, prompt, ans in pool:
-        idx = torch.tensor([TOK.encode(prompt)], dtype=torch.long)
-        out = model.generate(idx, max_new_tokens=len(ans) + 4, temperature=0, stop_token=TOK.newline)
-        pred = TOK.decode(out[0, idx.shape[1]:].tolist()).split("\n")[0]
+    for name, pred, ans in rows:
         hits[name] += int(pred == ans); tot[name] += 1
         # did the model reproduce the systematic "+1" error? (Clean Data Paradox)
         plus1[name] += int(ans.isdigit() and pred == str(int(ans) + 1))
@@ -43,6 +61,20 @@ def eval_tasks(model, data: SyntheticData, n, gen):
     return res
 
 
+@torch.no_grad()
+@traced("asura.eval_tasks", inputs=lambda n, **_: {"n": n})
+def eval_tasks(model, data: SyntheticData, n, gen):
+    model.eval()
+    pool = data.test if n is None else data.test[:n]
+    budget = max_traced_examples()
+    rows = []
+    for i, (name, prompt, ans) in enumerate(pool):
+        step = _traced_answer if i < budget else _answer
+        rows.append((name, step(model, name, prompt, ans)["prediction"], ans))
+    return task_metrics(rows)
+
+
+@traced("asura.evaluate", inputs=lambda ecfg, **_: {"full": bool(ecfg.get("full", False))})
 def evaluate(model, data, ecfg, gen):
     full = ecfg.get("full", False)
     res = eval_loss(model, data, ecfg.get("loss_batches", 10) * (3 if full else 1), ecfg.get("batch_size", 64), gen)
