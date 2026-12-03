@@ -41,7 +41,20 @@ def apply_overrides(cfg, sets):
 
 
 def train(cfg: dict, seed: int = 0, out_root="runs", verbose=True):
+    """Train one seed (copies cfg; never mutates it). With LangSmith on, the whole run is one ``asura.train`` trace."""
+    from .integrations.langsmith import asura_trace
+
     cfg = copy.deepcopy(cfg)
+    summary = {"model": cfg.get("model", {}), "train": cfg.get("train", {}), "seed": seed,
+               "data": {k: v for k, v in cfg.get("data", {}).items() if k != "path"}}
+    with asura_trace(cfg, seed, inputs=summary) as run:
+        final = _train(cfg, seed, out_root, verbose)
+        if run is not None:
+            run.end(outputs=final)
+    return final
+
+
+def _train(cfg: dict, seed: int, out_root, verbose):
     from .integrations.tracking import (
         log_mlflow_run,
         mlflow_enabled,

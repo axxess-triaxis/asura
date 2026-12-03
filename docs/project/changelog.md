@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04
+- LangSmith, opt-in and local only: `asura.train` traces with evaluation and per-example generation
+  child runs, dataset-backed evaluation experiments per checkpoint (`asura.integrations.langsmith_eval`),
+  and automation scripts. Refused in CI, without a key, or for undeclared text data.
+
 ## 2026-12-02
 - Render Blueprint (`render.yaml`) for hosting the docs as a free Render static site.
 
