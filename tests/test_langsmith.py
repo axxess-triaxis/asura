@@ -327,6 +327,16 @@ class EvalTests(unittest.TestCase):
                 langsmith_eval.safe_checkpoint_path(path)
         resolved = langsmith_eval.safe_checkpoint_path("runs/smoke/seed0/ckpt.pt")
         self.assertEqual(resolved.parts[-4:], ("runs", "smoke", "seed0", "ckpt.pt"))
+        # Relative paths are read from the current folder: another folder's runs/ is refused,
+        # never silently swapped for the repository's checkpoint of the same name.
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as other:
+            os.chdir(other)
+            try:
+                with self.assertRaisesRegex(ValueError, "runs"):
+                    langsmith_eval.safe_checkpoint_path("runs/smoke/seed0/ckpt.pt")
+            finally:
+                os.chdir(here)
 
     def test_experiment_refuses_without_opt_in(self):
         with patch.dict(sys.modules, {"langsmith": None}), self.assertRaisesRegex(RuntimeError, "ASURA_LANGSMITH_TRACE"):

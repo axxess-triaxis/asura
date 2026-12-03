@@ -23,11 +23,15 @@ RUNS_ROOT = Path(__file__).resolve().parents[2] / "runs"
 
 
 def safe_checkpoint_path(checkpoint: str) -> Path:
-    """Only a .pt file inside the repository's runs/ folder, as asura.train writes them."""
+    """Only a .pt file inside the repository's runs/ folder, as asura.train writes them.
+
+    A relative path is read from the current folder, as a CLI user expects; anything that
+    does not then resolve inside the repository's runs/ is refused rather than guessed.
+    """
     root = RUNS_ROOT.resolve()
     candidate = Path(checkpoint)
     if not candidate.is_absolute():
-        candidate = root.parent / candidate
+        candidate = Path.cwd() / candidate
     resolved = candidate.resolve()
     if resolved.suffix != ".pt" or not resolved.is_relative_to(root):
         raise ValueError(f"checkpoint must be a .pt file inside {root.name}/ (as asura.train saves it)")

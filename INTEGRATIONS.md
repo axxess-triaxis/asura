@@ -191,7 +191,7 @@ LangSmith covers what W&B and MLflow do not: what the model actually generated o
 
 The client is created with `omit_traced_runtime_info=True`, so LANGSMITH_* environment values are not uploaded as run metadata, and it is flushed on every exit, including failures.
 
-**Entering the key.** Copy the key (it starts with `lsv2_`) and run the command through the helper. It reads the clipboard, checks the prefix, clears the clipboard, and keeps the key only in that one process (nothing printed, nothing saved):
+**Entering the key.** Copy the key (it starts with `lsv2_`) and run the command through the helper. It reads the clipboard, checks the prefix, replaces the clipboard item, and sets the key only in that one process (nothing printed, nothing saved). Windows clipboard history (Win+V) keeps its own copy, and the helper warns when history is on: delete that entry, or turn history off. Run from the repository root, since checkpoints must be under its `runs/`:
 
 ```powershell
 pwsh -File scripts/langsmith-env.ps1 python -m asura.train experiments/configs/smoke.json --set train.steps=50 train.eval_every=50 eval.task_samples=10

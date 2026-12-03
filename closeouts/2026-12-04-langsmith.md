@@ -50,6 +50,11 @@ SonarCloud on the first push of PR #12 failed its quality gate with one issue: `
 - **Regression test first:** `test_checkpoint_must_be_a_pt_file_under_runs` failed with 5 errors before the fix.
 - **Fix:** `safe_checkpoint_path` accepts only a `.pt` file that resolves inside the repo's `runs/`. Experiment metadata records the repo-relative path, so no local user folder name is uploaded.
 
+Review findings (gitar-bot on PR #12), all three fixed:
+- The key helper stripped every `--` argument. Now only a leading separator is stripped; a probe shows the child receives `['--', '-k', 'foo']`.
+- Replacing the clipboard item does not clear Windows clipboard history (Win+V). Docs and the helper now say so, and the helper warns when history is on. It is on for this machine (`EnableClipboardHistory = 1`), so the founder should delete the key entry from Win+V after use.
+- A relative `--checkpoint` was resolved against the repo root, not the current folder. It now resolves from the current folder and must still land inside the repo's `runs/`. A test covers another folder's `runs/` being refused. Suite: `Ran 42 tests` / `OK`.
+
 `python -m pyflakes` on the changed files: clean. The repo has no linter config. Pyflakes does flag 5 unused imports in files this PR does not touch (`asura/__init__.py` re-exports, and the dependency probes in `tracking.py` and `wandb_tracking.py`); they are left as they are.
 
 The key helper was tested with the clipboard step stubbed out, so the founder's clipboard was never read:

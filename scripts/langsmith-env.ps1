@@ -10,14 +10,18 @@
   Every argument is the command to run (no script parameters, so flags such as -m pass
   through). The agent id is "asura" unless ASURA_LANGSMITH_AGENT_ID names another.
 
-  The key is read from the clipboard, checked for the lsv2_ prefix, and the clipboard
-  is cleared. The key lives only in this script's process and the command it starts:
-  it is never printed, written to disk, or stored in a user or machine variable.
+  The key is read from the clipboard, checked for the lsv2_ prefix, and the current
+  clipboard item is replaced. The script never prints the key, writes it to disk, or
+  stores it in a user or machine variable; it is set only in this script's process and
+  the command it starts. Windows clipboard history (Win+V) and cloud clipboard sync keep
+  their own copy: the script warns when history is on. Turn history off, or delete the
+  entry from Win+V, after running it.
   LANGSMITH_PROJECT, LANGCHAIN_PROJECT and LANGCHAIN_SESSION are removed so the
   agent address is the only destination.
 #>
 $ErrorActionPreference = "Stop"
-$Command = @($args | Where-Object { $_ -ne "--" })
+$Command = @($args)
+if ($Command.Count -gt 0 -and $Command[0] -eq "--") { $Command = @($Command | Select-Object -Skip 1) }
 $AgentId = if ($env:ASURA_LANGSMITH_AGENT_ID) { $env:ASURA_LANGSMITH_AGENT_ID } else { "asura" }
 
 if ($Command.Count -eq 0) {
@@ -30,6 +34,10 @@ if (-not $key -or -not $key.StartsWith("lsv2_")) {
     throw "The clipboard does not hold a LangSmith key (expected the lsv2_ prefix). Copy the key, then run this again."
 }
 Set-Clipboard -Value " "
+$history = Get-ItemProperty "HKCU:\Software\Microsoft\Clipboard" -Name EnableClipboardHistory -ErrorAction SilentlyContinue
+if ($history -and $history.EnableClipboardHistory -eq 1) {
+    Write-Warning "Clipboard history (Win+V) is on, so it still holds the key. Delete that entry from Win+V, or turn history off."
+}
 
 foreach ($name in "LANGSMITH_PROJECT", "LANGCHAIN_PROJECT", "LANGCHAIN_SESSION") {
     Remove-Item "Env:$name" -ErrorAction SilentlyContinue
