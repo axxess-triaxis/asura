@@ -7,3 +7,10 @@ papers/source/
 papers/text/
 site/
 *.log
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
