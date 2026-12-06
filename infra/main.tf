@@ -58,10 +58,9 @@ resource "github_repository" "asura" {
   allow_rebase_merge     = true
   delete_branch_on_merge = false
 
-  # Docs are built and deployed by .github/workflows/docs.yml.
-  pages {
-    build_type = "workflow"
-  }
+  # GitHub Pages is left out on purpose: it already exists and is deployed by
+  # .github/workflows/docs.yml. The provider's inline pages block is deprecated,
+  # and declaring it here would make Terraform try to create Pages again.
 
   # Never delete the repo from Terraform: a destroy archives it instead,
   # and Terraform refuses to plan a destroy at all.
