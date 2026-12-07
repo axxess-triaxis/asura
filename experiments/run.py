@@ -74,8 +74,8 @@ def code_revision(repo=REPO):
             h.update(b"\0untracked:" + name.encode() + b"\0")
             if path.is_symlink():  # where the link points, and what it points to: Python imports the target
                 h.update(b"symlink:" + os.readlink(path).encode() + b"\0")
-                if not path.exists():
-                    continue  # broken link: nothing to import, the target path alone is enough
+                if not path.is_file():
+                    continue  # broken link or a folder: no file to read, the target path alone is enough
             h.update(path.read_bytes())
         name = None
         dirty = bool(git("status", "--porcelain", "--untracked-files=no").strip()) or bool(untracked)

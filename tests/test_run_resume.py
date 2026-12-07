@@ -97,6 +97,12 @@ class CodeRevisionTests(unittest.TestCase):
         target.write_text("k = 2\n")
         self.assertNotEqual(run.code_revision(self.repo), one)
 
+    def test_untracked_symlink_to_a_folder_does_not_stop_the_run(self):
+        self.commit_file()
+        (self.repo / "pkg").mkdir()
+        (self.repo / "linked.py").symlink_to(self.repo / "pkg")
+        self.assertIn("+dirty-", run.code_revision(self.repo))
+
     def test_unreadable_untracked_file_stops_instead_of_disabling_the_check(self):
         self.commit_file()
         (self.repo / "new_module.py").write_text("y = 1\n")
