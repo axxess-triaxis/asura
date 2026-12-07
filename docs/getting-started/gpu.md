@@ -44,7 +44,8 @@ Cell 3 installs `wandb` and looks for a secret named `WANDB_API_KEY`:
 If the secret exists, the cell puts it in the environment (it never prints it)
 and the `asura.train` commands get `--set wandb.enabled=true`. If not, it prints
 that W&B is skipped and everything else runs as normal. Never paste the key into
-a cell or a config file: Asura rejects configs that contain one.
+a cell or a config file. Asura only rejects credential fields (such as `api_key`)
+inside an enabled `wandb` block, so a key placed anywhere else is not caught.
 
 Only `asura.train` (the smoke test and the scale-up model) logs to W&B. The paper
 experiment scripts do not take `--set` and are not logged.
