@@ -1,0 +1,145 @@
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+RUN_PY = Path(__file__).resolve().parents[1] / "experiments" / "run.py"
+
+
+def load_run_module():
+    """Import experiments/run.py with asura.train stubbed, so these tests need no torch."""
+    stub = types.ModuleType("asura.train")
+    stub.train = lambda *a, **k: None
+    stub.apply_overrides = lambda cfg, sets: cfg
+    spec = importlib.util.spec_from_file_location("asura_run_under_test", RUN_PY)
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"asura.train": stub}):
+        spec.loader.exec_module(module)
+    return module
+
+
+run = load_run_module()
+
+
+def fake_train(cfg, seed=0, verbose=False):
+    out = Path("runs") / cfg["name"] / f"seed{seed}"
+    out.mkdir(parents=True, exist_ok=True)
+    final = {"val_loss": 1.0 + seed, "params": 1000}
+    (out / "final.json").write_text(json.dumps(final))
+    return final
+
+
+class CodeRevisionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = Path(self.tmp.name)
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+
+    def test_outside_git_is_none(self):
+        self.assertIsNone(run.code_revision(self.repo))
+
+    def test_clean_dirty_and_distinct_edits(self):
+        self.git("init", "-q")
+        (self.repo / "a.py").write_text("x = 1\n")
+        self.git("add", "a.py")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+        clean = run.code_revision(self.repo)
+        self.assertRegex(clean, r"^[0-9a-f]{40}$")
+        (self.repo / "untracked.json").write_text("{}")
+        self.assertEqual(run.code_revision(self.repo), clean)  # untracked files do not count
+        (self.repo / "a.py").write_text("x = 2\n")
+        dirty_a = run.code_revision(self.repo)
+        self.assertTrue(dirty_a.startswith(clean + "+dirty-"))
+        (self.repo / "a.py").write_text("x = 3\n")
+        self.assertNotEqual(run.code_revision(self.repo), dirty_a)
+
+
+class ReuseFinishedTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.seed = Path(self.tmp.name) / "seed0"
+        self.seed.mkdir()
+
+    def finish(self, revision=None):
+        (self.seed / "final.json").write_text(json.dumps({"val_loss": 0.5}))
+        if revision is not None:
+            (self.seed / "revision.txt").write_text(revision + "\n")
+
+    def test_unfinished_seed_is_trained(self):
+        self.assertIsNone(run.reuse_finished(self.seed, "abc"))
+
+    def test_same_revision_is_reused(self):
+        self.finish("abc")
+        self.assertEqual(run.reuse_finished(self.seed, "abc"), {"val_loss": 0.5})
+
+    def test_other_revision_stops(self):
+        self.finish("old")
+        with self.assertRaises(SystemExit) as cm:
+            run.reuse_finished(self.seed, "new")
+        self.assertIn("old", str(cm.exception.code))
+        self.assertIn("--allow-mixed-revisions", str(cm.exception.code))
+
+    def test_other_revision_allowed_when_asked(self):
+        self.finish("old")
+        self.assertEqual(run.reuse_finished(self.seed, "new", allow_mixed=True), {"val_loss": 0.5})
+
+    def test_unknown_revisions_are_reused(self):
+        self.finish()  # run made before revisions were recorded
+        with patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(run.reuse_finished(self.seed, "abc"), {"val_loss": 0.5})
+        self.assertIn("no recorded code revision", err.getvalue())
+        self.finish("old")
+        self.assertEqual(run.reuse_finished(self.seed, None), {"val_loss": 0.5})  # not in a git checkout
+
+
+class SweepResumeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, cwd)
+        Path("base.json").write_text("{}")
+        Path("sweep.json").write_text(json.dumps(
+            {"base": "base.json", "name": "s", "seeds": [0, 1], "metric": "val_loss"}))
+
+    def sweep(self, revision, allow_mixed=False):
+        calls = []
+
+        def counting_train(cfg, seed=0, verbose=False):
+            calls.append(seed)
+            return fake_train(cfg, seed, verbose)
+
+        with patch.object(run, "code_revision", return_value=revision), \
+                patch.object(run, "train", counting_train), redirect_stdout(io.StringIO()):
+            run.main("sweep.json", allow_mixed=allow_mixed)
+        return calls
+
+    def test_resume_on_same_revision_does_not_retrain(self):
+        self.assertEqual(self.sweep("rev1"), [0, 1])
+        self.assertEqual(Path("runs/s/base/seed0/revision.txt").read_text().strip(), "rev1")
+        self.assertEqual(self.sweep("rev1"), [])
+        summary = json.loads(Path("runs/s/summary.json").read_text())
+        self.assertEqual(summary["code_revision"], "rev1")
+
+    def test_resume_after_code_change_stops(self):
+        self.sweep("rev1")
+        with self.assertRaises(SystemExit):
+            self.sweep("rev2")
+        self.assertEqual(self.sweep("rev2", allow_mixed=True), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
