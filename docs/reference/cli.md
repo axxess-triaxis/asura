@@ -15,8 +15,10 @@ Train one model.
 Writes `runs/<name>/seed<N>/{config.json, log.jsonl, final.json, ckpt.pt}`.
 
 ## `python experiments/run.py SWEEP`
-Run every condition × seed in a sweep file and print mean ± 95% CI. Resumable.
-Writes `runs/<sweep name>/summary.json`.
+Run every condition × seed in a sweep file and print mean ± 95% CI. Resumable: finished
+seeds are reused only if they ran on the same code revision (`--allow-mixed-revisions` overrides).
+Writes `runs/<sweep name>/summary.json`, including `revision_status`: `consistent` (every seed ran
+on the current code), `mixed` or `unknown`, and each condition's `seed_revisions`.
 
 ## `python experiments/imported_algo/sim.py [--seeds N]`
 Imported Algo lending simulation. Default 5 seeds. Writes `runs/imported_algo/results.json`.

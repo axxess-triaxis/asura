@@ -249,6 +249,29 @@ class SweepResumeTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.sweep("rev2")
         self.assertEqual(self.sweep("rev2", allow_mixed=True), [])
+        summary = json.loads(Path("runs/s/summary.json").read_text())
+        self.assertEqual(summary["code_revision"], "rev2")
+        self.assertEqual(summary["revision_status"], "mixed")
+        self.assertEqual(summary["rows"][0]["seed_revisions"], {"0": "rev1", "1": "rev1"})
+
+    def test_summary_marks_consistent_and_legacy_sweeps(self):
+        self.sweep("rev1")
+        summary = json.loads(Path("runs/s/summary.json").read_text())
+        self.assertEqual(summary["revision_status"], "consistent")
+        self.assertEqual(summary["rows"][0]["seed_revisions"], {"0": "rev1", "1": "rev1"})
+        Path("runs/s/base/seed1/revision.txt").unlink()  # as if seed 1 predates revision stamps
+        with patch("sys.stderr", io.StringIO()):
+            self.sweep("rev1")
+        summary = json.loads(Path("runs/s/summary.json").read_text())
+        self.assertEqual(summary["revision_status"], "unknown")
+        self.assertEqual(summary["rows"][0]["seed_revisions"], {"0": "rev1", "1": None})
+
+    def test_revision_status(self):
+        self.assertEqual(run.revision_status("a", ["a", "a"]), "consistent")
+        self.assertEqual(run.revision_status("a", ["a", "b"]), "mixed")
+        self.assertEqual(run.revision_status("a", ["b", None]), "mixed")
+        self.assertEqual(run.revision_status("a", ["a", None]), "unknown")
+        self.assertEqual(run.revision_status(None, ["a"]), "unknown")
 
 
 if __name__ == "__main__":

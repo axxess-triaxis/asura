@@ -24,6 +24,11 @@ training starts). If that
 differs from the current checkout (for example after a `git pull`), the sweep
 stops instead of mixing results from different code. Use a new sweep "name",
 delete runs/<name>, or pass --allow-mixed-revisions to reuse them anyway.
+
+summary.json records "code_revision" (the checkout that wrote it), the revision of
+every seed per condition ("seed_revisions", null when unknown) and "revision_status":
+"consistent" (every seed ran on code_revision), "mixed" (some seed ran on other code)
+or "unknown" (some seed, or the checkout, has no recorded revision).
 """
 import argparse, hashlib, itertools, json, os, statistics, subprocess, sys
 from pathlib import Path
@@ -115,6 +120,20 @@ def reuse_finished(seed_dir, current, allow_mixed=False):
     return json.loads(done.read_text())
 
 
+def seed_revision(seed_dir):
+    stamp = seed_dir / "revision.txt"
+    return (stamp.read_text().strip() or None) if stamp.exists() else None
+
+
+def revision_status(current, revisions):
+    """'mixed' if any seed ran on other known code, else 'unknown' if any revision is missing, else 'consistent'."""
+    if current is not None and any(r is not None and r != current for r in revisions):
+        return "mixed"
+    if current is None or any(r is None for r in revisions):
+        return "unknown"
+    return "consistent"
+
+
 def main(path, allow_mixed=False):
     current = code_revision()
     sweep = json.loads(Path(path).read_text())
@@ -132,7 +151,7 @@ def main(path, allow_mixed=False):
     for label, sets in conds:
         cfg = apply_overrides(json.loads(json.dumps(base)), sets)
         cfg["name"] = f"{sweep['name']}/{label}"
-        results = []
+        results, seed_revs = [], {}
         for s in sweep["seeds"]:   # resume: reuse seeds that already finished on this code revision
             seed_dir = run_path(cfg["name"], f"seed{s}")
             r = reuse_finished(seed_dir, current, allow_mixed)
@@ -147,12 +166,14 @@ def main(path, allow_mixed=False):
                     stamp.write_text(current + "\n")
                 r = train(cfg, seed=s, verbose=sweep.get("verbose", False))
             results.append(r)
+            seed_revs[str(s)] = seed_revision(seed_dir)
         vals = [r[metric] for r in results]
         allm = {k: {"mean": statistics.mean([r[k] for r in results]), "ci95": ci95([r[k] for r in results])}
                 for k in results[0] if isinstance(results[0][k], float)}
         row = {"condition": label, "n": len(vals), "mean": statistics.mean(vals),
                "std": statistics.stdev(vals) if len(vals) > 1 else 0.0, "ci95": ci95(vals),
-               "values": vals, "params": results[0]["params"], "all_metrics": allm}
+               "values": vals, "params": results[0]["params"], "all_metrics": allm,
+               "seed_revisions": seed_revs}
         rows.append(row)
         print(f"{label:40s} {metric}={row['mean']:.4f} +- {row['ci95']:.4f}  (n={row['n']}, params={row['params']/1e6:.2f}M)")
         for k in sweep.get("report", []):
@@ -161,7 +182,12 @@ def main(path, allow_mixed=False):
         sys.stdout.flush()
     out = run_path(sweep["name"], "summary.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"sweep": sweep, "metric": metric, "code_revision": current, "rows": rows}, indent=2))
+    status = revision_status(current, [rev for row in rows for rev in row["seed_revisions"].values()])
+    out.write_text(json.dumps({"sweep": sweep, "metric": metric, "code_revision": current,
+                               "revision_status": status, "rows": rows}, indent=2))
+    if status != "consistent":
+        print(f"note: revision_status is {status!r}: not every seed is known to have run on this code",
+              file=sys.stderr)
     print(f"\nsummary -> {out}")
 
 
