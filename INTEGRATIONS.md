@@ -176,17 +176,53 @@ W&B (now part of CoreWeave) is off unless `wandb.enabled` is `true` in the train
 
 Or switch it on for one run: `python -m asura.train experiments/configs/smoke.json --set wandb.enabled=true`. Every record written to `log.jsonl` (loss, lr, grad norm, eval accuracies) is streamed as a step metric, runs are grouped by config name (one line per seed), and final metrics land in the run summary as `final/*`. `mode: "offline"` writes to `./wandb` for a later `wandb sync`. Only hyperparameters and scalar metrics are sent: no datasets, prompts, samples or checkpoints.
 
-### LangSmith metrics-only tracing
+### LangSmith: traces, evaluation experiments, automations
 
-LangSmith is disabled by default. To explicitly log a synthetic/public evaluation summary, set `ASURA_LANGSMITH_TRACE=1`, configure `LANGSMITH_API_KEY` in an environment/secret store, then call:
+LangSmith covers what W&B and MLflow do not: what the model actually generated on each held-out prompt, and dataset-backed evaluation experiments per checkpoint and seed. Training-step curves stay in W&B and `log.jsonl`; LangSmith does not receive them.
 
-```python
-from asura.integrations.langsmith import log_eval_metrics
+**Off by default, local only.** Nothing is sent and the `langsmith` package is not even imported unless `ASURA_LANGSMITH_TRACE=1`. When it is on, all of these must hold, or the run stops with an error before training:
 
-log_eval_metrics({"val_loss": 1.2, "acc_all": 0.8}, data_policy="synthetic")
+| Gate | Rule |
+|---|---|
+| CI | Refused when `CI` or `GITHUB_ACTIONS` is set |
+| Key | `LANGSMITH_API_KEY` in the process environment, never in a config, the repo or chat |
+| Destination | `LANGSMITH_AGENT_ID` (agent `asura`) plus `LANGSMITH_AGENT_ENVIRONMENT=local`, with no `LANGSMITH_PROJECT` / `LANGCHAIN_PROJECT` / `LANGCHAIN_SESSION` left over. A project-based workspace uses `LANGSMITH_PROJECT` alone instead |
+| Data | Synthetic data, or a text corpus whose data config says `"policy": "public"`. Private data is never traced |
+
+The client is created with `omit_traced_runtime_info=True`, so LANGSMITH_* environment values are not uploaded as run metadata, and it is flushed on every exit, including failures.
+
+**Entering the key.** Copy the key (it starts with `lsv2_`) and run the command through the helper. It reads the clipboard, checks the prefix, replaces the clipboard item, and sets the key only in that one process (nothing printed, nothing saved). Windows clipboard history (Win+V) keeps its own copy, and the helper warns when history is on: delete that entry, or turn history off. Run from the repository root, since checkpoints must be under its `runs/`:
+
+```powershell
+pwsh -File scripts/langsmith-env.ps1 python -m asura.train experiments/configs/smoke.json --set train.steps=50 train.eval_every=50 eval.task_samples=10
 ```
 
-The required policy must be `synthetic` or `public`; only finite numeric metrics and that label are sent. Prompt text, generated samples, checkpoints, and dataset paths are never included. No credentials belong in source control or chat.
+**Traces.** One `asura.train` root run per training run (inputs: model/train/data config without paths; outputs: final metrics), with child runs `asura.evaluate` → `asura.eval_loss` (numbers only) and `asura.eval_tasks` → `asura.generate` (task, prompt, prediction, expected, exact_match). Every run carries `thread_id` = `<config name>/seed<k>` (one thread per experiment run), `experiment`, `seed`, `data_policy`, `git_sha`, `data_type` and `tasks`, so runs filter by experiment and seed. At most `langsmith.max_traced_examples` generations are traced per evaluation (default 50; set it in the training config) to keep volume and memory small.
+
+**Evaluation experiments.** For a saved checkpoint:
+
+```powershell
+pwsh -File scripts/langsmith-env.ps1 python -m asura.integrations.langsmith_eval --checkpoint runs/clean_data_paradox/C0_clean_only/seed0/ckpt.pt --limit 50
+```
+
+This rebuilds the checkpoint's own held-out synthetic split from its saved config, uploads it once as dataset `asura-synthetic-<hash of the data config>` (every seed and condition trained on the same split shares it), and runs one experiment named `<config name>-seed<k>` with the checkpoint's SHA-256 and the git SHA in its metadata. Evaluators reproduce `asura/eval.py` exactly: `exact_match` per example, and `acc_<task>`, `plus1_<task>` (messy tasks) and `acc_all` as summary metrics, from the same `greedy_answer` and `task_metrics` functions `eval_tasks` uses. Text data is refused. It runs sequentially on CPU.
+
+**Automations.** `python scripts/langsmith_automations.py` prints what it would create; with `--apply` (through the key helper) it creates the annotation queue `asura-errors` and the online code evaluator `asura-exact-match` (turns each `asura.generate` run's `exact_match` output into feedback), then reads them back. This SDK has no API for run-rule filters or alerts, so these are UI steps, in LangSmith → agent `asura` → environment `local`:
+
+1. **Online evaluator rule:** add `asura-exact-match` with filter `Name = asura.generate`, sampling 100%.
+2. **Error rule:** filter `Status = error`, action "Add to annotation queue" → `asura-errors`.
+3. **Wrong-answer rule:** filter `Name = asura.generate` and feedback `exact_match = 0`, action "Add to dataset" → `asura-failures` (regression set for later checkpoints).
+4. **Alert:** error count > 0 over 15 minutes on this environment, notify by email.
+
+**Checking where it landed.** A 202 from LangSmith does not prove where a run went. Read it back:
+
+```powershell
+pwsh -File scripts/langsmith-env.ps1 python scripts/langsmith_readback.py --dataset asura-synthetic-<hash>
+```
+
+It resolves the agent's local environment, reads the newest `asura.train` trace, checks the tree shape, `thread_id` on every run, and that no LANGSMITH_*/LANGCHAIN_* names or the key appear in run metadata, then lists the dataset's experiments. It exits 1 if a check fails.
+
+`log_eval_metrics(metrics, data_policy=...)` still sends a numbers-only summary through the same gates.
 
 ### Ollama Cloud comparison model
 
