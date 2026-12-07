@@ -99,6 +99,21 @@ class CodeRevisionTests(unittest.TestCase):
         with patch.object(Path, "read_bytes", failing_read), self.assertRaises(SystemExit) as cm:
             run.code_revision(self.repo)
         self.assertIn("could not work out the code revision", str(cm.exception.code))
+        self.assertIn("new_module.py", str(cm.exception.code))
+
+    def test_git_failure_after_head_reports_the_command(self):
+        self.commit_file()
+        real_run = subprocess.run
+
+        def failing_status(cmd, *a, **k):
+            if "status" in cmd:
+                raise subprocess.CalledProcessError(128, cmd, stderr="fatal: index broken")
+            return real_run(cmd, *a, **k)
+
+        with patch.object(run.subprocess, "run", failing_status), self.assertRaises(SystemExit) as cm:
+            run.code_revision(self.repo)
+        self.assertIn("git -C", str(cm.exception.code))
+        self.assertIn("index broken", str(cm.exception.code))
 
     def test_inherited_git_location_is_ignored(self):
         self.commit_file()

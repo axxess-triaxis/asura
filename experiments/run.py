@@ -65,6 +65,7 @@ def code_revision(repo=REPO):
         rev = git("rev-parse", "HEAD").strip()
     except (OSError, subprocess.CalledProcessError):
         return None
+    name = None  # the untracked file being read, for the error message
     try:
         h = hashlib.sha256(git("diff", "HEAD").encode())
         untracked = [n for n in git("ls-files", "-z", "--others", "--exclude-standard", "--", "*.py").split("\0") if n]
@@ -75,10 +76,16 @@ def code_revision(repo=REPO):
                 h.update(b"symlink:" + os.readlink(path).encode())
             else:
                 h.update(path.read_bytes())
+        name = None
         dirty = bool(git("status", "--porcelain", "--untracked-files=no").strip()) or bool(untracked)
-    except (OSError, subprocess.CalledProcessError) as e:
-        sys.exit(f"could not work out the code revision of {repo} ({e}). Fix or remove the file named "
-                 "above (or commit it), then run again.")
+    except OSError as e:
+        if name is None:
+            sys.exit(f"could not work out the code revision of {repo}: could not run git ({e}).")
+        sys.exit(f"could not work out the code revision of {repo}: cannot read untracked file {name} ({e}). "
+                 "Fix, remove or commit that file, then run again.")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"could not work out the code revision of {repo}: `{' '.join(e.cmd)}` failed "
+                 f"(exit {e.returncode}): {(e.stderr or '').strip()}")
     return f"{rev}+dirty-{h.hexdigest()[:12]}" if dirty else rev
 
 
