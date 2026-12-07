@@ -44,25 +44,49 @@ class CodeRevisionTests(unittest.TestCase):
         self.repo = Path(self.tmp.name)
 
     def git(self, *args):
-        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True, env=run.git_env())
+
+    def commit_file(self, name="a.py", text="x = 1\n"):
+        self.git("init", "-q")
+        (self.repo / name).write_text(text)
+        self.git("add", name)
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
 
     def test_outside_git_is_none(self):
         self.assertIsNone(run.code_revision(self.repo))
 
     def test_clean_dirty_and_distinct_edits(self):
-        self.git("init", "-q")
-        (self.repo / "a.py").write_text("x = 1\n")
-        self.git("add", "a.py")
-        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+        self.commit_file()
         clean = run.code_revision(self.repo)
         self.assertRegex(clean, r"^[0-9a-f]{40}$")
         (self.repo / "untracked.json").write_text("{}")
-        self.assertEqual(run.code_revision(self.repo), clean)  # untracked files do not count
+        self.assertEqual(run.code_revision(self.repo), clean)  # untracked configs do not count
         (self.repo / "a.py").write_text("x = 2\n")
         dirty_a = run.code_revision(self.repo)
         self.assertTrue(dirty_a.startswith(clean + "+dirty-"))
         (self.repo / "a.py").write_text("x = 3\n")
         self.assertNotEqual(run.code_revision(self.repo), dirty_a)
+
+
+    def test_untracked_python_files_count(self):
+        self.commit_file()
+        clean = run.code_revision(self.repo)
+        (self.repo / "new_module.py").write_text("y = 1\n")
+        one = run.code_revision(self.repo)
+        self.assertTrue(one.startswith(clean + "+dirty-"))
+        (self.repo / "new_module.py").write_text("y = 2\n")
+        self.assertNotEqual(run.code_revision(self.repo), one)
+
+    def test_inherited_git_location_is_ignored(self):
+        self.commit_file()
+        own = run.code_revision(self.repo)
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        subprocess.run(["git", "init", "-q", other.name], check=True, env=run.git_env())
+        with patch.dict(os.environ, {"GIT_DIR": str(Path(other.name) / ".git"), "GIT_WORK_TREE": other.name}):
+            self.assertEqual(run.code_revision(self.repo), own)
+            (self.repo / "a.py").write_text("x = 9\n")
+            self.assertNotEqual(run.code_revision(self.repo), own)
 
 
 class ReuseFinishedTests(unittest.TestCase):
@@ -133,6 +157,26 @@ class SweepResumeTests(unittest.TestCase):
         self.assertEqual(self.sweep("rev1"), [])
         summary = json.loads(Path("runs/s/summary.json").read_text())
         self.assertEqual(summary["code_revision"], "rev1")
+
+    def test_revision_recorded_even_if_training_fails_after_final_json(self):
+        def crashing_train(cfg, seed=0, verbose=False):
+            fake_train(cfg, seed, verbose)  # final.json written, then the checkpoint save fails
+            raise OSError("disk full")
+
+        with patch.object(run, "code_revision", return_value="rev1"), \
+                patch.object(run, "train", crashing_train), redirect_stdout(io.StringIO()):
+            with self.assertRaises(OSError):
+                run.main("sweep.json")
+        self.assertEqual(Path("runs/s/base/seed0/revision.txt").read_text().strip(), "rev1")
+        with self.assertRaises(SystemExit):  # not silently reused as a legacy seed
+            self.sweep("rev2")
+
+    def test_stale_stamp_without_result_is_retrained(self):
+        seed = Path("runs/s/base/seed0")
+        seed.mkdir(parents=True)
+        (seed / "revision.txt").write_text("old\n")
+        self.assertEqual(self.sweep("rev1"), [0, 1])
+        self.assertEqual((seed / "revision.txt").read_text().strip(), "rev1")
 
     def test_names_cannot_leave_runs_folder(self):
         self.assertEqual(run.run_path("s", "seed0"), (Path("runs") / "s" / "seed0").resolve())

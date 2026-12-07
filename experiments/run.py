@@ -19,12 +19,13 @@ Output: runs/<name>/summary.json and a printed table with mean +- std and a
 a difference; add seeds before claiming anything.
 
 Resuming: seeds whose final.json already exists are reused. Each finished seed
-records the code revision it ran on (runs/.../seed<k>/revision.txt). If that
+records the code revision it ran on (runs/.../seed<k>/revision.txt, written before
+training starts). If that
 differs from the current checkout (for example after a `git pull`), the sweep
 stops instead of mixing results from different code. Use a new sweep "name",
 delete runs/<name>, or pass --allow-mixed-revisions to reuse them anyway.
 """
-import argparse, hashlib, itertools, json, statistics, subprocess, sys
+import argparse, hashlib, itertools, json, os, statistics, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -42,16 +43,32 @@ def ci95(xs):
 REPO = Path(__file__).resolve().parents[1]
 
 
+# Variables that would point git at another repository than the one asked for with -C.
+_GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                      "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES")
+
+
+def git_env():
+    return {k: v for k, v in os.environ.items() if k not in _GIT_LOCATION_VARS}
+
+
 def code_revision(repo=REPO):
-    """Commit of the checkout, plus a hash of uncommitted changes to tracked files; None outside git."""
+    """Commit of the checkout, plus a hash of uncommitted changes: edits to tracked files and the
+    contents of untracked .py files (untracked configs, data and runs are ignored). None outside git."""
     def git(*args):
-        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                              check=True, env=git_env()).stdout
     try:
         rev = git("rev-parse", "HEAD").strip()
-        diff = git("diff", "HEAD")
+        h = hashlib.sha256(git("diff", "HEAD").encode())
+        untracked = git("ls-files", "-z", "--others", "--exclude-standard", "--", "*.py").split("\0")
+        for name in sorted(n for n in untracked if n):
+            h.update(b"\0untracked:" + name.encode() + b"\0")
+            h.update((Path(repo) / name).read_bytes())
+        dirty = bool(git("status", "--porcelain", "--untracked-files=no").strip()) or any(untracked)
     except (OSError, subprocess.CalledProcessError):
         return None
-    return f"{rev}+dirty-{hashlib.sha256(diff.encode()).hexdigest()[:12]}" if diff else rev
+    return f"{rev}+dirty-{h.hexdigest()[:12]}" if dirty else rev
 
 
 def run_path(*parts):
@@ -101,9 +118,15 @@ def main(path, allow_mixed=False):
             seed_dir = run_path(cfg["name"], f"seed{s}")
             r = reuse_finished(seed_dir, current, allow_mixed)
             if r is None:
-                r = train(cfg, seed=s, verbose=sweep.get("verbose", False))
+                # Record the revision first: train() writes final.json before it finishes, so a crash
+                # after that must not leave a finished seed without a revision. A seed with a stamp but
+                # no final.json is simply trained again.
+                seed_dir.mkdir(parents=True, exist_ok=True)
+                stamp = seed_dir / "revision.txt"
+                stamp.unlink(missing_ok=True)
                 if current is not None:
-                    (seed_dir / "revision.txt").write_text(current + "\n")
+                    stamp.write_text(current + "\n")
+                r = train(cfg, seed=s, verbose=sweep.get("verbose", False))
             results.append(r)
         vals = [r[metric] for r in results]
         allm = {k: {"mean": statistics.mean([r[k] for r in results]), "ci95": ci95([r[k] for r in results])}
