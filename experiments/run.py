@@ -54,6 +54,15 @@ def code_revision(repo=REPO):
     return f"{rev}+dirty-{hashlib.sha256(diff.encode()).hexdigest()[:12]}" if diff else rev
 
 
+def run_path(*parts):
+    """A path under ./runs; refuses names from the sweep file that would escape it ("..", absolute paths)."""
+    root = Path("runs").resolve()
+    path = root.joinpath(*parts).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError(f"sweep or condition name leaves the runs/ folder: {'/'.join(map(str, parts))}")
+    return path
+
+
 def reuse_finished(seed_dir, current, allow_mixed=False):
     """final.json of a finished seed, or None if it must be (re)trained. Stops on a revision mismatch."""
     done = seed_dir / "final.json"
@@ -89,7 +98,7 @@ def main(path, allow_mixed=False):
         cfg["name"] = f"{sweep['name']}/{label}"
         results = []
         for s in sweep["seeds"]:   # resume: reuse seeds that already finished on this code revision
-            seed_dir = Path("runs") / cfg["name"] / f"seed{s}"
+            seed_dir = run_path(cfg["name"], f"seed{s}")
             r = reuse_finished(seed_dir, current, allow_mixed)
             if r is None:
                 r = train(cfg, seed=s, verbose=sweep.get("verbose", False))
@@ -108,7 +117,7 @@ def main(path, allow_mixed=False):
             if k in allm:
                 print(f"    {k:28s} {allm[k]['mean']:.4f} +- {allm[k]['ci95']:.4f}")
         sys.stdout.flush()
-    out = Path("runs") / sweep["name"] / "summary.json"
+    out = run_path(sweep["name"], "summary.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"sweep": sweep, "metric": metric, "code_revision": current, "rows": rows}, indent=2))
     print(f"\nsummary -> {out}")

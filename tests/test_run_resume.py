@@ -134,6 +134,17 @@ class SweepResumeTests(unittest.TestCase):
         summary = json.loads(Path("runs/s/summary.json").read_text())
         self.assertEqual(summary["code_revision"], "rev1")
 
+    def test_names_cannot_leave_runs_folder(self):
+        self.assertEqual(run.run_path("s", "seed0"), (Path("runs") / "s" / "seed0").resolve())
+        for bad in (("..", "x"), ("s/../../x",), ("/tmp/x",)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                run.run_path(*bad)
+        Path("sweep.json").write_text(json.dumps(
+            {"base": "base.json", "name": "../escape", "seeds": [0], "metric": "val_loss"}))
+        with self.assertRaises(ValueError):
+            self.sweep("rev1")
+        self.assertFalse(Path("../escape").exists())
+
     def test_resume_after_code_change_stops(self):
         self.sweep("rev1")
         with self.assertRaises(SystemExit):
