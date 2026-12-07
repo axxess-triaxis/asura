@@ -72,10 +72,11 @@ def code_revision(repo=REPO):
         for name in sorted(untracked):
             path = Path(repo) / name
             h.update(b"\0untracked:" + name.encode() + b"\0")
-            if path.is_symlink():  # hash where the link points, never read through it
-                h.update(b"symlink:" + os.readlink(path).encode())
-            else:
-                h.update(path.read_bytes())
+            if path.is_symlink():  # where the link points, and what it points to: Python imports the target
+                h.update(b"symlink:" + os.readlink(path).encode() + b"\0")
+                if not path.exists():
+                    continue  # broken link: nothing to import, the target path alone is enough
+            h.update(path.read_bytes())
         name = None
         dirty = bool(git("status", "--porcelain", "--untracked-files=no").strip()) or bool(untracked)
     except OSError as e:

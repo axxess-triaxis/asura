@@ -77,13 +77,24 @@ class CodeRevisionTests(unittest.TestCase):
         (self.repo / "new_module.py").write_text("y = 2\n")
         self.assertNotEqual(run.code_revision(self.repo), one)
 
-    def test_untracked_symlinks_are_hashed_not_followed(self):
+    def test_broken_untracked_symlink_still_detects_tracked_edits(self):
         self.commit_file()
         clean = run.code_revision(self.repo)
         (self.repo / "stale.py").symlink_to(self.repo / "missing.py")  # broken link
         one = run.code_revision(self.repo)
         self.assertTrue(one.startswith(clean + "+dirty-"))
         (self.repo / "a.py").write_text("x = 2\n")  # a tracked edit still changes the stamp
+        self.assertNotEqual(run.code_revision(self.repo), one)
+
+    def test_edits_behind_a_symlink_change_the_stamp(self):
+        self.commit_file()
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        target = Path(outside.name) / "custom_task.py"
+        target.write_text("k = 1\n")
+        (self.repo / "custom_task.py").symlink_to(target)
+        one = run.code_revision(self.repo)
+        target.write_text("k = 2\n")
         self.assertNotEqual(run.code_revision(self.repo), one)
 
     def test_unreadable_untracked_file_stops_instead_of_disabling_the_check(self):
