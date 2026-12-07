@@ -54,20 +54,31 @@ def git_env():
 
 def code_revision(repo=REPO):
     """Commit of the checkout, plus a hash of uncommitted changes: edits to tracked files and the
-    contents of untracked .py files (untracked configs, data and runs are ignored). None outside git."""
+    contents of untracked .py files (untracked configs, data and runs are ignored).
+
+    None only when there is no git checkout (or no git). Once HEAD is known, any later failure
+    stops the run: carrying on without a revision would silently turn off the mixed-code check."""
     def git(*args):
         return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
                               check=True, env=git_env()).stdout
     try:
         rev = git("rev-parse", "HEAD").strip()
-        h = hashlib.sha256(git("diff", "HEAD").encode())
-        untracked = git("ls-files", "-z", "--others", "--exclude-standard", "--", "*.py").split("\0")
-        for name in sorted(n for n in untracked if n):
-            h.update(b"\0untracked:" + name.encode() + b"\0")
-            h.update((Path(repo) / name).read_bytes())
-        dirty = bool(git("status", "--porcelain", "--untracked-files=no").strip()) or any(untracked)
     except (OSError, subprocess.CalledProcessError):
         return None
+    try:
+        h = hashlib.sha256(git("diff", "HEAD").encode())
+        untracked = [n for n in git("ls-files", "-z", "--others", "--exclude-standard", "--", "*.py").split("\0") if n]
+        for name in sorted(untracked):
+            path = Path(repo) / name
+            h.update(b"\0untracked:" + name.encode() + b"\0")
+            if path.is_symlink():  # hash where the link points, never read through it
+                h.update(b"symlink:" + os.readlink(path).encode())
+            else:
+                h.update(path.read_bytes())
+        dirty = bool(git("status", "--porcelain", "--untracked-files=no").strip()) or bool(untracked)
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f"could not work out the code revision of {repo} ({e}). Fix or remove the file named "
+                 "above (or commit it), then run again.")
     return f"{rev}+dirty-{h.hexdigest()[:12]}" if dirty else rev
 
 

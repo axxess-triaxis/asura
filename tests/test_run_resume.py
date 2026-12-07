@@ -77,6 +77,29 @@ class CodeRevisionTests(unittest.TestCase):
         (self.repo / "new_module.py").write_text("y = 2\n")
         self.assertNotEqual(run.code_revision(self.repo), one)
 
+    def test_untracked_symlinks_are_hashed_not_followed(self):
+        self.commit_file()
+        clean = run.code_revision(self.repo)
+        (self.repo / "stale.py").symlink_to(self.repo / "missing.py")  # broken link
+        one = run.code_revision(self.repo)
+        self.assertTrue(one.startswith(clean + "+dirty-"))
+        (self.repo / "a.py").write_text("x = 2\n")  # a tracked edit still changes the stamp
+        self.assertNotEqual(run.code_revision(self.repo), one)
+
+    def test_unreadable_untracked_file_stops_instead_of_disabling_the_check(self):
+        self.commit_file()
+        (self.repo / "new_module.py").write_text("y = 1\n")
+        real_read = Path.read_bytes
+
+        def failing_read(path):
+            if path.name == "new_module.py":
+                raise PermissionError("denied")
+            return real_read(path)
+
+        with patch.object(Path, "read_bytes", failing_read), self.assertRaises(SystemExit) as cm:
+            run.code_revision(self.repo)
+        self.assertIn("could not work out the code revision", str(cm.exception.code))
+
     def test_inherited_git_location_is_ignored(self):
         self.commit_file()
         own = run.code_revision(self.repo)
