@@ -1,0 +1,29 @@
+name: Assess Gate
+
+# Deterministic AI-readiness signals (complexity, churn, promissory markers) on
+# every PR. Warn-only: only what .assess/config.toml opts into can fail a PR;
+# without that file the defaults apply and nothing fails.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assess:
+    name: AI-Readiness Assess Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history so the churn window is accurate
+          persist-credentials: false
+
+      - name: AI-Readiness Assess Gate
+        uses: bjcoombs/ai-native-toolkit@v5.1.0
+        with:
+          config: .assess/config.toml
