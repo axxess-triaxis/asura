@@ -1,0 +1,96 @@
+id: https://w3id.org/asura/experiment
+name: asura_experiment
+title: Asura experiment metadata
+description: Metadata model for reproducible Asura training experiments.
+prefixes:
+  asura: https://w3id.org/asura/
+  linkml: https://w3id.org/linkml/
+default_prefix: asura
+default_range: string
+imports:
+  - linkml:types
+
+enums:
+  DataKind:
+    permissible_values:
+      synthetic:
+      text:
+
+classes:
+  Experiment:
+    description: A reproducible Asura training or evaluation experiment.
+    attributes:
+      name:
+        identifier: true
+        required: true
+      hypothesis:
+        required: true
+      primary_metric:
+        required: true
+      seeds:
+        range: integer
+        multivalued: true
+        required: true
+      data:
+        range: DataConfig
+        inlined: true
+        required: true
+      model:
+        range: ModelConfig
+        inlined: true
+        required: true
+      training:
+        range: TrainingConfig
+        inlined: true
+        required: true
+      evaluation:
+        range: EvaluationConfig
+        inlined: true
+        required: true
+  DataConfig:
+    attributes:
+      kind:
+        range: DataKind
+        required: true
+      tasks:
+        multivalued: true
+      train_examples:
+        range: integer
+      test_examples:
+        range: integer
+  ModelConfig:
+    attributes:
+      context_length:
+        range: integer
+        required: true
+      dimension:
+        range: integer
+        required: true
+      layers:
+        range: integer
+        required: true
+      attention_heads:
+        range: integer
+        required: true
+  TrainingConfig:
+    attributes:
+      steps:
+        range: integer
+        required: true
+      batch_size:
+        range: integer
+        required: true
+      learning_rate:
+        range: float
+        required: true
+      warmup_steps:
+        range: integer
+        required: true
+  EvaluationConfig:
+    attributes:
+      task_samples:
+        range: integer
+        required: true
+      loss_batches:
+        range: integer
+        required: true

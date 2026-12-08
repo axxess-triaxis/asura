@@ -1,0 +1,13 @@
+id: asura
+title: Asura Experiment Ontology
+description: Terms for describing reproducible language-model research experiments.
+repo: asura
+github_org: axxess-triaxis
+git_main_branch: main
+edit_format: owl
+export_formats:
+  - owl
+  - obo
+workflows:
+  - docs
+create_obo_metadata: true

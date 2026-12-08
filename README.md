@@ -16,7 +16,7 @@ experiments/run.py  grid of conditions x seeds -> mean, std, 95% CI
 papers/TEMPLATE.md  worksheet that turns a paper claim into an experiment
 ```
 
-Optional Kaggle, MLflow, LangSmith, and lm-evaluation-harness integrations are documented in [INTEGRATIONS.md](INTEGRATIONS.md).
+Optional Kaggle, MLflow, LangSmith, and lm-evaluation-harness integrations are documented in [INTEGRATIONS.md](INTEGRATIONS.md). LinkML and the Asura ODK configuration for experiment ontology work are described in the [ontology tooling guide](docs/guides/ontology.md).
 
 ## Quick start (PowerShell)
 
