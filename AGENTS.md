@@ -29,7 +29,7 @@ pip install mkdocs-material "mkdocstrings[python]" && mkdocs build --strict
 
 ## CI
 
-`tests.yml` runs the unittest suite on PRs and pushes to `main`; `codeql.yml` scans Python; `docs.yml` builds the site with `mkdocs build --strict` on `main`.
+`tests.yml` runs the unittest suite on PRs and pushes to `main`; `codeql.yml` scans Python; `docs.yml` builds the site with `mkdocs build --strict` on `main`; `assess-gate.yml` reports AI-readiness signals on PRs (warn-only).
 
 ## Rules
 
