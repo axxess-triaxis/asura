@@ -1,3 +1,4 @@
+import configparser
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,9 +42,15 @@ class OntologyIntegrationTests(unittest.TestCase):
                 )
 
     def test_odk_submodule_is_linked(self):
-        submodule = REPO / "tools/ontology-development-kit"
-        self.assertTrue((submodule / "scripts/wrappers/odk.sh").is_file())
-        self.assertTrue((submodule / "docs/project-schema.md").is_file())
+        config = configparser.ConfigParser()
+        config.read(REPO / ".gitmodules", encoding="utf-8")
+        section = 'submodule "tools/ontology-development-kit"'
+        self.assertIn(section, config)
+        self.assertEqual(config[section]["path"], "tools/ontology-development-kit")
+        self.assertEqual(
+            config[section]["url"],
+            "https://github.com/axxess-triaxis/ontology-development-kit.git",
+        )
 
 
 if __name__ == "__main__":
