@@ -18,12 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           fetch-depth: 0  # full history so the churn window is accurate
           persist-credentials: false
 
       - name: AI-Readiness Assess Gate
-        uses: bjcoombs/ai-native-toolkit@v5.1.0
+        uses: bjcoombs/ai-native-toolkit@b5776d6c7bb42823c8312714618fb4fb7e5b4a35  # v5.1.0
         with:
           config: .assess/config.toml
