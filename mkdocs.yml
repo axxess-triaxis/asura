@@ -87,6 +87,7 @@ nav:
   - Guides:
       - Configs & sweeps: guides/experiments.md
       - Testing a paper claim: guides/new-experiment.md
+      - Ontology tooling: guides/ontology.md
       - Learning roadmap: guides/roadmap.md
   - Research:
       - research/index.md

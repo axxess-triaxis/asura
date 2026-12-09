@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-08
+- Added an optional LinkML schema and validation workflow for Asura experiment metadata,
+  plus an ODK project configuration for ontology lifecycle tooling.
+
 ## 2026-12-04
 - LangSmith, opt-in and local only: `asura.train` traces with evaluation and per-example generation
   child runs, dataset-backed evaluation experiments per checkpoint (`asura.integrations.langsmith_eval`),

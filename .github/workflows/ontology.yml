@@ -1,0 +1,31 @@
+name: ontology
+
+on:
+  pull_request:
+    paths:
+      - "ontology/**"
+      - "requirements-ontology.txt"
+      - ".github/workflows/ontology.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ontology/**"
+      - "requirements-ontology.txt"
+      - ".github/workflows/ontology.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linkml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-ontology.txt
+      - run: python -m pip install -r requirements-ontology.txt
+      - run: python scripts/validate_ontology.py ontology/examples/smoke_experiment.yaml

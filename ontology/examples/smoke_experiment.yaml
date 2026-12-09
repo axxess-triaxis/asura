@@ -1,0 +1,27 @@
+name: smoke
+hypothesis: The small decoder-only model can learn synthetic arithmetic and reversal tasks.
+primary_metric: acc_all
+seeds:
+  - 0
+  - 1
+  - 2
+data:
+  kind: synthetic
+  tasks:
+    - add
+    - reverse
+  train_examples: 8000
+  test_examples: 400
+model:
+  context_length: 32
+  dimension: 96
+  layers: 3
+  attention_heads: 4
+training:
+  steps: 1500
+  batch_size: 64
+  learning_rate: 0.002
+  warmup_steps: 100
+evaluation:
+  task_samples: 200
+  loss_batches: 5

@@ -1,0 +1,3 @@
+[submodule "tools/ontology-development-kit"]
+	path = tools/ontology-development-kit
+	url = https://github.com/axxess-triaxis/ontology-development-kit.git
