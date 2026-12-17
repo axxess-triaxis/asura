@@ -70,7 +70,7 @@ def write_fixture(root) -> Path:
         "train": {"seq_len": 64, "batch_size": 4, "steps": 8, "warmup": 1, "lr": 0.01, "log_every": 1},
         "eval": {"window": 64, "max_batch_tokens": 512},
         "seeds": [0, 1],
-        "tracking": {"enabled": False},
+        "tracking": {"enabled": True, "uri": (root / "mlruns").as_uri(), "experiment": "smoke"},
     }
     path = root / "config.json"
     path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
