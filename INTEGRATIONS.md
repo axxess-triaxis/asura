@@ -34,7 +34,7 @@ Priority: ⭐ = do soon, high value for this project · ○ = useful later · Co
 | Hugging Face `datasets` | Load corpora/benchmarks in one line | ⭐ |
 | `tokenizers` / `sentencepiece` / `tiktoken` / Karpathy's `minbpe` | Train a BPE tokenizer (roadmap Stage 3). SentencePiece handles Assamese script well | ⭐ |
 | TRL (Hugging Face) | Proper RLHF / PPO / DPO for U1, instead of best-of-n | ⭐ (U1, U2) |
-| PEFT / LoRA | Fine-tune bigger pretrained models cheaply | ○ |
+| PEFT / LoRA (in `asura/finetune/`) | Fine-tune bigger pretrained models cheaply | ○ |
 | nanoGPT / nanochat (reference code) | Cross-check your implementation against a known-good one | ⭐ |
 
 ## 4. Datasets

@@ -47,6 +47,20 @@ Resumable per condition. Writes `runs/faithfulness_u3/results.json`.
 
 Writes `runs/trust_opt_u1/results.json`.
 
+## Fine-tuning
+Needs `requirements-finetune.txt`. See [Fine-tune a model for Assamese](../guides/finetune-assamese.md).
+
+| Command | Does |
+|---|---|
+| `python experiments/finetune_assamese.py CONFIG [--max-hours H] [--set ...]` | Score the base model, train and score every seed, write `summary.json` |
+| `python -m asura.finetune.train CONFIG (--base \| --seed N)` | One of those runs |
+| `python -m asura.finetune.data CONFIG [--check]` | Write or check the frozen split |
+| `python -m asura.finetune.report SUMMARY [--out FILE]` | Fill the model card |
+| `python -m asura.finetune.merge RUN_DIR OUT_DIR` | Merge an adapter for serving |
+| `python scripts/kaggle_finetune.py --user NAME [--push]` | Build, and with `--push` start, the Kaggle run |
+| `python scripts/tokenizer_efficiency.py` | Compare tokenizers on Assamese |
+| `python serving/cpu_server.py MODEL_DIR`, `python serving/load_test.py` | Serve on a CPU, test any `/v1/completions` server |
+
 ## Docs
 ```powershell
 .venv\Scripts\python -m mkdocs serve          # live preview at http://127.0.0.1:8000
