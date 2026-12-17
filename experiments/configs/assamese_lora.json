@@ -1,0 +1,63 @@
+{
+  "name": "assamese_lora",
+  "model": {
+    "name": "Qwen/Qwen3.5-2B-Base",
+    "revision": "b1485b2fa6dfa1287294f269f5fb618e03d52d7c",
+    "dtype": "auto",
+    "load_in_4bit": false
+  },
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "in_proj_z", "out_proj",
+                       "gate_proj", "up_proj", "down_proj"]
+  },
+  "data": {
+    "corpus": {
+      "repo": "wikimedia/wikipedia",
+      "file": "20231101.as/train-00000-of-00001.parquet",
+      "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"
+    },
+    "benchmarks": {
+      "as": {
+        "repo": "facebook/belebele",
+        "file": "data/asm_Beng.jsonl",
+        "revision": "c8e56b6fb6e58e7000e648ffb8828375ac7c059b"
+      },
+      "en": {
+        "repo": "facebook/belebele",
+        "file": "data/eng_Latn.jsonl",
+        "revision": "c8e56b6fb6e58e7000e648ffb8828375ac7c059b"
+      }
+    },
+    "min_chars": 500,
+    "min_script_frac": 0.7,
+    "split_salt": "asura-assamese-lora-v1",
+    "heldout_frac": 0.02,
+    "overlap_ngram": 13,
+    "manifest": "experiments/configs/assamese_lora_split.json"
+  },
+  "train": {
+    "seq_len": 512,
+    "batch_size": 8,
+    "grad_accum": 1,
+    "steps": 1000,
+    "warmup": 50,
+    "lr": 0.0002,
+    "weight_decay": 0.0,
+    "grad_clip": 1.0,
+    "log_every": 10,
+    "gradient_checkpointing": true
+  },
+  "eval": {
+    "window": 512,
+    "max_batch_tokens": 4096
+  },
+  "seeds": [0, 1, 2, 3, 4],
+  "tracking": {
+    "enabled": true,
+    "uri": "file:./mlruns",
+    "experiment": "assamese_lora"
+  }
+}
