@@ -50,15 +50,18 @@ def score_texts(model, tok, texts: list[str], window: int = 512, max_batch_token
     model.eval()
     device = next(model.parameters()).device
     nll, count = [0.0] * len(texts), [0] * len(texts)
+    inner = model.get_base_model() if hasattr(model, "get_base_model") else model
     rows = [(i, w) for i, t in enumerate(texts) for w in _windows(_encode(tok, t), window)]
     for batch in _batches(rows, max_batch_tokens):
         ids, mask = _pad(batch, tok, device)
-        logits = model(input_ids=ids, attention_mask=mask, use_cache=False).logits[:, :-1]
-        losses = torch.nn.functional.cross_entropy(
-            logits.float().transpose(1, 2), ids[:, 1:], reduction="none") * mask[:, 1:]
-        for (i, w), total in zip(batch, losses.sum(1).tolist()):
-            nll[i] += total
-            count[i] += len(w) - 1
+        hidden = inner.model(input_ids=ids, attention_mask=mask, use_cache=False).last_hidden_state
+        # The output layer and the loss run one row at a time: logits for the whole batch over a
+        # 248k-token vocabulary need over 10 GB in float32, more than a T4 has left.
+        for row, (i, w) in enumerate(batch):
+            n = len(w) - 1
+            logits = inner.lm_head(hidden[row, :n]).float()
+            nll[i] += torch.nn.functional.cross_entropy(logits, ids[row, 1:n + 1], reduction="sum").item()
+            count[i] += n
     if not all(map(math.isfinite, nll)):
         raise FloatingPointError("non-finite loss during evaluation (half-precision overflow?)")
     return {"nll": nll, "tokens": count, "bytes": [len(t.encode("utf-8")) for t in texts]}
