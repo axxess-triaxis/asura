@@ -39,7 +39,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements-finetune-ci.txt
-      - run: python -m pip install --require-hashes --only-binary :all: -r requirements-finetune-ci.txt
+      - run: python -m pip install --require-hashes --only-binary ":all:" -r requirements-finetune-ci.txt
       - run: python -m unittest tests.test_finetune -v
         env:
           ASURA_REQUIRE_FINETUNE: "1"
