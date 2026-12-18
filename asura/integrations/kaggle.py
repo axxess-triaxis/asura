@@ -52,6 +52,21 @@ def _replace_extracted_archive(archive: Path, destination: Path) -> None:
             shutil.rmtree(staging)
 
 
+def is_public_dataset(api, dataset_id: str) -> bool:
+    """True only when Kaggle itself reports the dataset as public.
+
+    kaggle 1.x offers dataset_view (camelCase isPrivate); kaggle 2.x dropped it, so look the dataset up by
+    owner and name in dataset_list and require an exact ref match (snake_case is_private).
+    """
+    if hasattr(api, "dataset_view"):
+        return getattr(api.dataset_view(dataset_id), "isPrivate", None) is False
+    owner, name = dataset_id.split("/", 1)
+    for dataset in api.dataset_list(user=owner, search=name) or []:
+        if str(getattr(dataset, "ref", "")).lower() == dataset_id.lower():
+            return getattr(dataset, "is_private", None) is False
+    return False
+
+
 def download_public_dataset(dataset_id: str, output_dir: str | Path) -> Path:
     """Download and safely extract a Kaggle dataset after verifying it is public."""
     dataset_id = validate_dataset_id(dataset_id)
@@ -64,8 +79,7 @@ def download_public_dataset(dataset_id: str, output_dir: str | Path) -> Path:
 
     api = KaggleApi()
     api.authenticate()
-    metadata = api.dataset_view(dataset_id)
-    if getattr(metadata, "isPrivate", None) is not False:
+    if not is_public_dataset(api, dataset_id):
         raise ValueError(f"Kaggle did not confirm that {dataset_id!r} is public; refusing download")
 
     owner, dataset_name = dataset_id.split("/", 1)

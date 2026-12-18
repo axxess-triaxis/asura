@@ -151,13 +151,13 @@ MLflow is disabled unless `tracking.enabled` is explicitly set to `true` in the 
 {
   "tracking": {
     "enabled": true,
-    "uri": "file:./mlruns",
+    "uri": "sqlite:///mlflow.db",
     "experiment": "asura-local"
   }
 }
 ```
 
-Only local `file:` tracking URIs are accepted. Config parameters and final numeric metrics are logged; dataset paths, model checkpoints, prompts, and example text are not uploaded or logged as artifacts.
+Only local tracking URIs are accepted: a SQLite file (`sqlite:///mlflow.db`, the default) or a `file:` directory. MLflow 3 refuses `file:` stores unless `MLFLOW_ALLOW_FILE_STORE=true` is set, so prefer SQLite. `tests/test_live_mlflow.py` runs the real MLflow client against a temporary SQLite store. Config parameters and final numeric metrics are logged; dataset paths, model checkpoints, prompts, and example text are not uploaded or logged as artifacts.
 
 ### Weights & Biases tracking
 

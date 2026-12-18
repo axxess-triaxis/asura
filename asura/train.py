@@ -59,6 +59,7 @@ def _train(cfg: dict, seed: int, out_root, verbose):
         log_mlflow_run,
         mlflow_enabled,
         require_mlflow,
+        DEFAULT_TRACKING_URI,
         validate_local_tracking_uri,
     )
     from .integrations.wandb_tracking import WandbRun, require_wandb, wandb_settings
@@ -67,7 +68,7 @@ def _train(cfg: dict, seed: int, out_root, verbose):
         require_wandb()
     tracking_enabled = mlflow_enabled(cfg)
     if tracking_enabled:
-        validate_local_tracking_uri(cfg["tracking"].get("uri", "file:./mlruns"))
+        validate_local_tracking_uri(cfg["tracking"].get("uri", DEFAULT_TRACKING_URI))
         require_mlflow()
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
