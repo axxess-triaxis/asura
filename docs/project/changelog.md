@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18
+- Assamese LoRA: a 50-step speed check on a Kaggle T4 measured 358 training tokens per second and
+  5.4 GB peak memory. The full run is now estimated at 10.5 hours. Held-out scoring computes the
+  output layer one row at a time, so scoring the 2B model fits a T4.
+
 ## 2026-12-17
 - Assamese LoRA experiment, prepared but not run on a real model: `asura.finetune` (frozen document
   split, training, base-model comparison, model card), a Kaggle launcher, a serving example with a

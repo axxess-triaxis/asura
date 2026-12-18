@@ -1,7 +1,9 @@
 # Assamese LoRA: fine-tuning an existing model
 
-**Status (2026-12-17): prepared, not run.** The code has run only on a CPU with a tiny random model.
-No real model has been trained or scored, so every result field below is empty.
+**Status (2026-12-18): prepared; only a speed check has run.** A 50-step, one-seed run on a Kaggle T4
+measured the speed and memory use (see the [time estimate](../guides/finetune-assamese.md#expected-time)).
+Fifty steps is 5% of the planned training, so it is not a result. The full five-seed run has not been
+done, and every result field below is empty.
 
 The [corpus pilot](../research/assamese-corpus-pilot.md) trained a small byte-level model from
 scratch. This experiment starts from an open pretrained model instead and asks how much a short
@@ -40,7 +42,7 @@ Measured on the 488 Belebele passages, which are the same text in Assamese and E
 - **Unconfirmed:** Qwen says Qwen3.5 covers 201 languages and dialects, but we found no list naming
   Assamese. The [Qwen3 list](https://qwenlm.github.io/blog/qwen3/) does name it.
 - **Risk:** Qwen3.5 uses gated linear attention. Without extra GPU kernels, `transformers` runs it
-  with a slower PyTorch version, so T4 speed is uncertain.
+  with a slower PyTorch version. The speed check measured 358 training tokens per second on a T4.
 
 ## 3. Data
 

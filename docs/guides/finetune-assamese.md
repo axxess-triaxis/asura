@@ -30,25 +30,35 @@ kaggle kernels output YOUR_KAGGLE_NAME/asura-assamese-lora -p kaggle_output
 
 ### Expected time
 
-**About 4 to 8 hours of one Kaggle session. This is an estimate; nothing has been timed on a T4.**
+**About 10.5 hours for the full run on Kaggle's T4 x2, close to the 12-hour session limit.** The figures
+come from a 50-step speed check of the same config on 2026-12-18 (code `e3dc811`):
 
-| Step | Assumption | Time |
-|---|---|---|
-| Training, per seed | 4.1M tokens at 500 to 1,100 tokens per second | 1.0 to 2.3 h |
-| Scoring, per model | 1.2M tokens, 2,000 to 4,300 tokens per second | 5 to 10 min |
-| Five seeds on two GPUs | 3 rounds | 3.4 to 7.5 h |
-| Setup, smoke test, base model | | about 30 min |
+| Measured on one T4 | Value |
+|---|---|
+| Training speed | 358 tokens per second (50 steps of 8 x 512 tokens in 572 s) |
+| Peak GPU memory in training | 5.4 GB of 15 GB |
+| Scoring the base model | 395 s (8.2 min with loading) |
+| Scoring a fine-tuned model | 597 s; the unmerged adapter makes it slower |
+| Setup, install and tiny-model smoke test | 6.4 min |
 
-The low speed is the [published baseline](https://arxiv.org/abs/2509.12229) for fine-tuning a similar
-1.5B model on an RTX 4060. The high speed assumes a T4 reaches about a quarter of its peak
-half-precision speed. Qwen3.5's slower PyTorch attention could push it below the low end.
+| Step | Estimate |
+|---|---|
+| Training, per seed | 4.1M tokens at 358 tokens per second = 3.2 h |
+| One seed with loading and scoring | 3.4 h |
+| Base model, then five seeds on two GPUs in 3 rounds | 0.15 + 3 x 3.4 = 10.4 h |
 
-`--max-hours` (default 10) stops starting new seeds when the next one would end too late. The summary
-then says `partial`. To find the real speed cheaply, run one short seed first and read
-`train_tokens_per_s`:
+Two things are not measured. The speed check trained one seed at a time, so two seeds running side by
+side are assumed to keep the single-GPU speed. And 50 steps include start-up time, so a 1,000-step
+seed may run a little faster than this.
+
+`--max-hours` (default 10) stops starting new seeds when the next one would end too late, and the
+summary then says `partial`. At these speeds the default runs four seeds in about 7 hours. Five seeds
+need `--max-hours 11.5`, which leaves about 1.5 hours before Kaggle ends the session.
+
+To measure the speed again, for example after a library update:
 
 ```bash
-python scripts/kaggle_finetune.py --user YOUR_KAGGLE_NAME --push --set name=speed_check train.steps=50 "seeds=[0]"
+python scripts/kaggle_finetune.py --user YOUR_KAGGLE_NAME --push --max-hours 3 --set name=speed_check train.steps=50 train.warmup=5 "seeds=[0]"
 ```
 
 ## Run it on your own GPU
