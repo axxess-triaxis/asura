@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from asura.finetune.paths import inside, run_name  # noqa: E402
 from asura.finetune.report import compare, results_table  # noqa: E402
 from asura.train import apply_overrides  # noqa: E402
 from run import REPO, code_revision, reuse_finished, revision_status, seed_revision  # noqa: E402
@@ -119,9 +120,9 @@ def main(argv=None) -> dict:
     ap.add_argument("--out-root", default="runs")
     ap.add_argument("--set", nargs="*", help="override config keys, e.g. train.steps=200 'seeds=[0,1,2]'")
     a = ap.parse_args(argv)
-    cfg = apply_overrides(json.loads(Path(a.config).read_text(encoding="utf-8")), a.set)
-    out_root = str(Path(a.out_root).resolve())
-    root = Path(out_root) / cfg["name"]
+    cfg = apply_overrides(json.loads(inside(a.config).read_text(encoding="utf-8")), a.set)
+    out_root = str(inside(a.out_root))
+    root = inside(Path(out_root) / run_name(cfg["name"]))
     root.mkdir(parents=True, exist_ok=True)
     resolved = root / "config.json"
     resolved.write_text(json.dumps(cfg, indent=2), encoding="utf-8")

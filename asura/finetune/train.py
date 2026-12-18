@@ -20,6 +20,7 @@ from ..integrations.tracking import log_mlflow_run, mlflow_enabled, require_mlfl
 from ..train import apply_overrides
 from .data import load_benchmark, load_split, pack_blocks
 from .evaluate import evaluate_all
+from .paths import inside, run_name
 
 
 def resolve_dtype(name: str, device: torch.device) -> torch.dtype:
@@ -103,7 +104,7 @@ def run_one(cfg: dict, seed: int | None, out_root="runs") -> dict:
     if tracking:
         validate_local_tracking_uri(cfg["tracking"].get("uri", "file:./mlruns"))
         require_mlflow()
-    out = Path(out_root) / cfg["name"] / ("base" if seed is None else f"seed{seed}")
+    out = inside(Path(out_root) / run_name(cfg["name"]) / ("base" if seed is None else f"seed{seed}"))
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.json").write_text(json.dumps({**cfg, "seed": seed}, indent=2), encoding="utf-8")
 
@@ -137,7 +138,7 @@ def main() -> None:
     ap.add_argument("--out-root", default="runs")
     ap.add_argument("--set", nargs="*", help="override, e.g. train.steps=200 model.load_in_4bit=true")
     a = ap.parse_args()
-    cfg = apply_overrides(json.loads(Path(a.config).read_text(encoding="utf-8")), a.set)
+    cfg = apply_overrides(json.loads(inside(a.config).read_text(encoding="utf-8")), a.set)
     print(json.dumps(run_one(cfg, None if a.base else a.seed, a.out_root), indent=2))
 
 

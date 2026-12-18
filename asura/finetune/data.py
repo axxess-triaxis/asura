@@ -17,6 +17,9 @@ import re
 import unicodedata
 from pathlib import Path
 
+from .paths import hub_file, inside
+
+MAX_SEQ_LEN = 131_072
 _BENGALI = re.compile(r"[ঀ-৿]")
 
 
@@ -54,11 +57,12 @@ def _sha(parts) -> str:
 def _rows(spec: dict) -> list[dict]:
     """Rows of a local file (``path``) or a Hub dataset file at a pinned ``revision``."""
     if "path" in spec:
-        path = Path(spec["path"])
+        path = inside(spec["path"])
     else:
         from huggingface_hub import hf_hub_download
 
-        path = Path(hf_hub_download(spec["repo"], spec["file"], repo_type="dataset", revision=spec["revision"]))
+        repo, file, revision = hub_file(spec)
+        path = Path(hf_hub_download(repo, file, repo_type="dataset", revision=revision))
     if path.suffix == ".parquet":
         import pyarrow.parquet as pq
 
@@ -166,7 +170,7 @@ def load_split(cfg: dict) -> tuple[list[dict], list[dict], dict]:
     """The split, checked against the committed manifest (``cfg["manifest"]``) when there is one."""
     train, heldout, manifest = build_split(cfg)
     if "manifest" in cfg:
-        frozen = json.loads(Path(cfg["manifest"]).read_text(encoding="utf-8"))
+        frozen = json.loads(inside(cfg["manifest"]).read_text(encoding="utf-8"))
         changed = [k for k in ("heldout_sha256", "train_sha256", "rules", "corpus") if frozen[k] != manifest[k]]
         if changed:
             raise ValueError(f"the data no longer matches the frozen manifest {cfg['manifest']}: {changed}")
@@ -175,6 +179,10 @@ def load_split(cfg: dict) -> tuple[list[dict], list[dict], dict]:
 
 def pack_blocks(docs: list[dict], tokenizer, seq_len: int, seed: int, n_blocks: int) -> list[list[int]]:
     """Shuffle documents with ``seed``, join them with EOS, and cut ``n_blocks`` blocks of ``seq_len`` tokens."""
+    if not isinstance(seq_len, int) or not 2 <= seq_len <= MAX_SEQ_LEN:
+        raise ValueError(f"train.seq_len must be a whole number from 2 to {MAX_SEQ_LEN}, not {seq_len!r}")
+    if not isinstance(n_blocks, int) or n_blocks < 1:
+        raise ValueError(f"train.steps x batch_size x grad_accum must be a positive whole number, not {n_blocks!r}")
     order = list(range(len(docs)))
     random.Random(seed).shuffle(order)
     blocks, buf = [], []
@@ -193,12 +201,12 @@ def main() -> None:
     ap.add_argument("config")
     ap.add_argument("--check", action="store_true", help="compare with the committed manifest instead of writing it")
     a = ap.parse_args()
-    cfg = json.loads(Path(a.config).read_text(encoding="utf-8"))["data"]
+    cfg = json.loads(inside(a.config).read_text(encoding="utf-8"))["data"]
     if a.check:
         manifest = load_split(cfg)[2]
     else:
         manifest = build_split(cfg)[2]
-        Path(cfg["manifest"]).write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n")
+        inside(cfg["manifest"]).write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({k: v for k, v in manifest.items() if k != "heldout_ids"}, indent=2))
 
 

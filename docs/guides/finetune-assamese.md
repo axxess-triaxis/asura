@@ -60,6 +60,8 @@ python experiments/finetune_assamese.py experiments/configs/assamese_lora.json -
 
 - **QLoRA:** `pip install bitsandbytes`, then add `--set name=assamese_qlora model.load_in_4bit=true`.
 - **"non-finite loss":** float16 overflowed. Try `--set name=assamese_lora_bf16 model.dtype=bfloat16`.
+- **"outside the allowed folders":** configs may only name files in the repository or the temporary
+  folder. To use another folder, put it in the `ASURA_PATH_ROOTS` environment variable.
 - **Resume:** run the same command again. Finished seeds are reused only on the same code and config.
 
 ## Check it on a CPU

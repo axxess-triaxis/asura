@@ -9,18 +9,21 @@ import argparse
 import json
 from pathlib import Path
 
+from .paths import inside
+
 
 def merge(run_dir, out_dir, dtype: str = "bfloat16") -> Path:
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    mcfg = json.loads((Path(run_dir) / "config.json").read_text(encoding="utf-8"))["model"]
+    run_dir, out_dir = inside(run_dir), inside(out_dir)
+    mcfg = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))["model"]
     base = AutoModelForCausalLM.from_pretrained(mcfg["name"], revision=mcfg.get("revision"), dtype=getattr(torch, dtype))
-    merged = PeftModel.from_pretrained(base, str(Path(run_dir) / "adapter")).merge_and_unload()
+    merged = PeftModel.from_pretrained(base, str(run_dir / "adapter")).merge_and_unload()
     merged.save_pretrained(out_dir)
     AutoTokenizer.from_pretrained(mcfg["name"], revision=mcfg.get("revision")).save_pretrained(out_dir)
-    return Path(out_dir)
+    return out_dir
 
 
 if __name__ == "__main__":

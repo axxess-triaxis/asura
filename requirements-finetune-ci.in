@@ -1,0 +1,5 @@
+# Input for requirements-finetune-ci.txt, the hashed lock file of the finetune-smoke CI job (Linux, Python 3.12, CPU).
+# Regenerate after changing this file or requirements-finetune.txt:
+#   uv pip compile requirements-finetune-ci.in -o requirements-finetune-ci.txt --generate-hashes --emit-index-url --only-binary :all: --python-version 3.12 --python-platform x86_64-manylinux_2_28 --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+-r requirements-finetune.txt
+torch==2.16.0+cpu

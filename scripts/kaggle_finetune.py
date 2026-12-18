@@ -27,6 +27,7 @@ from pathlib import Path
 REVISION = "{revision}"
 CODE = "{code}"
 WORK, OUT = Path("/kaggle/temp/asura"), Path("/kaggle/working")
+os.environ["ASURA_PATH_ROOTS"] = os.pathsep.join(["/kaggle/temp", str(OUT)])   # folders the run may use
 WORK.mkdir(parents=True, exist_ok=True)
 zipfile.ZipFile(io.BytesIO(base64.b64decode(CODE))).extractall(WORK)
 (WORK / "BUNDLE_REVISION").write_text(REVISION + "\\n")

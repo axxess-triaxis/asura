@@ -95,9 +95,9 @@ def main() -> None:
     ap.add_argument("summary")
     ap.add_argument("--out", default="MODEL_CARD.md")
     a = ap.parse_args()
-    summary = json.loads(Path(a.summary).read_text(encoding="utf-8"))
+    summary = json.loads(inside(a.summary).read_text(encoding="utf-8"))
     card = render_card(summary, TEMPLATE.read_text(encoding="utf-8"))
-    Path(a.out).write_text(card, encoding="utf-8", newline="\n")
+    inside(a.out).write_text(card, encoding="utf-8", newline="\n")
     print(f"wrote {a.out}; read it through and complete the limitations before publishing")
 
 

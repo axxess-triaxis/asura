@@ -4,6 +4,8 @@
 - Assamese LoRA experiment, prepared but not run on a real model: `asura.finetune` (frozen document
   split, training, base-model comparison, model card), a Kaggle launcher, a serving example with a
   load test, and a CPU smoke test in CI.
+- `asura.finetune` checks run names, paths and block sizes from configs, and refuses paths outside the
+  repository, the temporary folder and `ASURA_PATH_ROOTS`. Its CI job installs from a hashed lock file.
 
 ## 2026-12-08
 - Added an optional LinkML schema and validation workflow for Asura experiment metadata,

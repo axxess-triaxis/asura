@@ -22,7 +22,7 @@ for folder in (REPO / "experiments", REPO / "scripts", REPO / "serving"):
 import finetune_assamese  # noqa: E402
 import kaggle_finetune  # noqa: E402
 import load_test  # noqa: E402
-from asura.finetune import data, report, stats  # noqa: E402
+from asura.finetune import data, paths, report, stats  # noqa: E402
 
 HAVE_LIBS = all(importlib.util.find_spec(m) for m in ("transformers", "peft", "trl", "datasets", "mlflow"))
 needs_libs = unittest.skipUnless(HAVE_LIBS or os.environ.get("ASURA_REQUIRE_FINETUNE"),
@@ -88,6 +88,50 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(manifest["corpus"], cfg["corpus"])
         self.assertEqual(manifest["rules"], {k: cfg[k] for k in manifest["rules"]})
         self.assertEqual(len(set(manifest["heldout_ids"])), manifest["counts"]["heldout"])
+
+
+class ConfigCheckTests(unittest.TestCase):
+    def test_paths_must_stay_in_the_allowed_folders(self):
+        self.assertEqual(paths.inside(REPO / "runs/../asura"), (REPO / "asura").resolve())
+        outside = REPO.parent / "elsewhere"
+        with patch.dict(os.environ, {"ASURA_PATH_ROOTS": ""}), \
+                patch.object(paths.tempfile, "gettempdir", return_value=str(REPO / "tmp")):
+            # the second only shares the start of its name with the repository folder
+            for path in (outside / "x.json", f"{REPO}-other/x.json", REPO / "runs/../../x.json", REPO):
+                with self.subTest(path), self.assertRaisesRegex(ValueError, "outside the allowed folders"):
+                    paths.inside(path)
+            os.environ["ASURA_PATH_ROOTS"] = os.pathsep.join([str(REPO / "a"), str(outside)])
+            self.assertEqual(paths.inside(outside / "x.json"), (outside / "x.json").resolve())
+
+    def test_config_paths_are_checked_before_use(self):
+        with patch.object(paths, "allowed_roots", return_value=[os.path.realpath(REPO)]):
+            with self.assertRaisesRegex(ValueError, "outside"):
+                data.load_benchmark({"path": str(REPO.parent / "x.jsonl")})
+
+    def test_run_name_is_one_folder_name(self):
+        self.assertEqual(paths.run_name("assamese_lora-v1.2"), "assamese_lora-v1.2")
+        for name in ("..", "a/b", "a\\b", "", "/a", "a\n", None):
+            with self.subTest(name), self.assertRaises(ValueError):
+                paths.run_name(name)
+
+    def test_hub_files_are_plain_and_pinned(self):
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))["data"]
+        for spec in (cfg["corpus"], *cfg["benchmarks"].values()):
+            self.assertEqual(paths.hub_file(spec), (spec["repo"], spec["file"], spec["revision"]))
+        for bad in ({"file": "../x.jsonl"}, {"repo": "../x"}, {"revision": "main"}):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                paths.hub_file({**cfg["corpus"], **bad})
+
+    def test_block_sizes_are_checked(self):
+        for seq_len, n_blocks in ((0, 1), (-5, 1), ("8", 1), (data.MAX_SEQ_LEN + 1, 1), (8, 0), (8, 1.5)):
+            with self.subTest(seq_len=seq_len, n_blocks=n_blocks), self.assertRaisesRegex(ValueError, "whole number"):
+                data.pack_blocks([], None, seq_len, 0, n_blocks)
+
+    def test_ci_lock_matches_the_pinned_requirements(self):
+        lock = (REPO / "requirements-finetune-ci.txt").read_text(encoding="utf-8")
+        for line in (REPO / "requirements-finetune.txt").read_text(encoding="utf-8").splitlines():
+            if "==" in line:
+                self.assertIn(f"\n{line} \\\n", lock)
 
 
 class StatsTests(unittest.TestCase):
@@ -190,6 +234,7 @@ class KaggleBundleTests(unittest.TestCase):
         script = (out / "run.py").read_text(encoding="utf-8")
         self.assertRegex(script, r'REVISION = "[0-9a-f]{40}"')
         self.assertIn("'--set', 'train.steps=5'", script)
+        self.assertIn('os.environ["ASURA_PATH_ROOTS"]', script)
 
     def test_refuses_uncommitted_code(self):
         (self.repo / "asura/x.py").write_text("x = 2\n")
