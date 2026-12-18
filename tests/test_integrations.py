@@ -10,6 +10,7 @@ from zipfile import ZipFile
 from asura.integrations.kaggle import (
     _extract_archive_safely,
     _replace_extracted_archive,
+    is_public_dataset,
     validate_dataset_id,
 )
 from asura.integrations.langsmith import log_eval_metrics, validate_eval_metrics
@@ -28,6 +29,34 @@ class IntegrationSafetyTests(unittest.TestCase):
         for dataset_id in ("", "../private", "owner", "owner/../../private", "https://kaggle.com/data"):
             with self.subTest(dataset_id=dataset_id), self.assertRaises(ValueError):
                 validate_dataset_id(dataset_id)
+
+    def test_kaggle_public_check_supports_v1_and_v2_clients(self):
+        from types import SimpleNamespace
+
+        class V1:
+            def __init__(self, private):
+                self.private = private
+
+            def dataset_view(self, dataset_id):
+                return SimpleNamespace(isPrivate=self.private)
+
+        class V2:
+            def __init__(self, datasets):
+                self.datasets = datasets
+
+            def dataset_list(self, user=None, search=None):
+                return self.datasets
+
+        self.assertTrue(is_public_dataset(V1(False), "owner/data"))
+        self.assertFalse(is_public_dataset(V1(True), "owner/data"))
+        self.assertFalse(is_public_dataset(V1(None), "owner/data"))
+        public = SimpleNamespace(ref="Owner/Data", is_private=False)
+        private = SimpleNamespace(ref="owner/data", is_private=True)
+        other = SimpleNamespace(ref="owner/data-2", is_private=False)
+        self.assertTrue(is_public_dataset(V2([other, public]), "owner/data"))
+        self.assertFalse(is_public_dataset(V2([private]), "owner/data"))
+        self.assertFalse(is_public_dataset(V2([other]), "owner/data"))
+        self.assertFalse(is_public_dataset(V2(None), "owner/data"))
 
     def test_kaggle_archive_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -74,8 +103,11 @@ class IntegrationSafetyTests(unittest.TestCase):
         self.assertFalse(mlflow_enabled({"tracking": {"enabled": False}}))
         self.assertTrue(mlflow_enabled({"tracking": {"enabled": True}}))
         self.assertEqual(validate_local_tracking_uri("file:./mlruns"), "file:./mlruns")
+        self.assertEqual(validate_local_tracking_uri("sqlite:///mlflow.db"), "sqlite:///mlflow.db")
         with self.assertRaises(ValueError):
             validate_local_tracking_uri("https://tracking.example")
+        with self.assertRaises(ValueError):
+            validate_local_tracking_uri("postgresql://db.example/mlflow")
 
     def test_mlflow_logs_list_hyperparameters_as_json(self):
         params = _flatten_params({"train": {"betas": [0.9, 0.95]}})
