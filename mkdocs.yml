@@ -87,11 +87,13 @@ nav:
   - Guides:
       - Configs & sweeps: guides/experiments.md
       - Testing a paper claim: guides/new-experiment.md
+      - Fine-tune for Assamese: guides/finetune-assamese.md
       - Ontology tooling: guides/ontology.md
       - Learning roadmap: guides/roadmap.md
   - Research:
       - research/index.md
       - Assamese corpus pilot: research/assamese-corpus-pilot.md
+      - Assamese LoRA: research/assamese-lora.md
       - Imported Algo: research/imported-algo.md
       - Clean Data Paradox: research/clean-data-paradox.md
       - Uncanny Valley & Hardest Tradeoff: research/uncanny-valley.md

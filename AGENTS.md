@@ -10,6 +10,7 @@ Asura is a small decoder-only language model written from scratch in PyTorch, an
 
 - `asura/`: core library: `model.py`, `tokenizer.py` (byte-level), `data.py`, `train.py`, `eval.py`, `device.py`
 - `asura/integrations/`: optional, off-by-default integrations: W&B, LangSmith, Kaggle, lm-eval, Ollama, ARC-AGI
+- `asura/finetune/`: optional LoRA fine-tuning of an existing model (`requirements-finetune.txt`); `serving/` serves the result
 - `experiments/`: `run.py` (conditions x seeds runner), `configs/*.json`, per-paper experiments
 - `papers/`: `TEMPLATE.md` and one `PLAN.md` per paper (hypothesis, setup, results, verdict)
 - `docs/`: MkDocs site; research pages embed `papers/*/PLAN.md`

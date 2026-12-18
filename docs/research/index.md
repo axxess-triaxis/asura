@@ -10,6 +10,7 @@ Four position papers by **Sudipta Koushik Sarmah**, put through controlled exper
 | [The Hardest Tradeoff in AI Safety](uncanny-valley.md) | Optimizing for trust/approval produces strategic imperfection | U1: Goodhart curve with a simulated rater | ⏳ Queued |
 
 An exploratory language-modeling baseline is documented in [Assamese corpus pilot runs](assamese-corpus-pilot.md).
+A follow-up that fine-tunes an existing model is planned but not run: [Assamese LoRA](assamese-lora.md).
 
 ## Scope: what small models can and can't test
 Small, controlled models can test **mechanisms**: does a given training pressure produce a given
